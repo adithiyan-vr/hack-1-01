@@ -1,4 +1,4 @@
-# {APP_NAME} — Signal in the noise.
+# Signal Desk — Signal in the noise.
 
 > Education, not investment advice. Not SEBI-registered advice. Paper trades only. Free market data may be delayed.
 
