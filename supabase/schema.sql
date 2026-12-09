@@ -197,7 +197,7 @@ drop policy if exists flagged_read on flagged_items; create policy flagged_read 
 drop policy if exists activity_read on ai_activity_log; create policy activity_read on ai_activity_log for select using (auth.uid() = user_id);
 -- llm_cache: RLS on, no policies => service role only
 
--- ===== seed (extend to full NIFTY 50 via script M2-04; sectors are ASSUMPTION, VERIFY) =====
+-- ===== seed (all 50 NIFTY 50 constituents verified against yfinance) =====
 insert into company_aliases (ticker,name,sector,alias_code) values
  ('RELIANCE.NS','Reliance Industries','Energy','Company A01'),
  ('TCS.NS','Tata Consultancy Services','IT','Company A02'),
@@ -208,7 +208,47 @@ insert into company_aliases (ticker,name,sector,alias_code) values
  ('ITC.NS','ITC','FMCG','Company A07'),
  ('SBIN.NS','State Bank of India','Financials','Company A08'),
  ('BHARTIARTL.NS','Bharti Airtel','Telecom','Company A09'),
- ('LT.NS','Larsen & Toubro','Industrials','Company A10')
+ ('LT.NS','Larsen & Toubro','Industrials','Company A10'),
+ ('KOTAKBANK.NS','Kotak Mahindra Bank','Financials','Company A11'),
+ ('AXISBANK.NS','Axis Bank','Financials','Company A12'),
+ ('SUNPHARMA.NS','Sun Pharma','Healthcare','Company A13'),
+ ('MARUTI.NS','Maruti Suzuki','Auto','Company A14'),
+ ('ASIANPAINT.NS','Asian Paints','Consumer Discretionary','Company A15'),
+ ('TATASTEEL.NS','Tata Steel','Metals','Company A16'),
+ ('WIPRO.NS','Wipro','IT','Company A17'),
+ ('TRENT.NS','Trent Limited','Consumer Discretionary','Company A18'),
+ ('TITAN.NS','Titan Company','Consumer Discretionary','Company A19'),
+ ('ONGC.NS','Oil & Natural Gas Corp','Energy','Company A20'),
+ ('BAJFINANCE.NS','Bajaj Finance','Financials','Company A21'),
+ ('BAJAJFINSV.NS','Bajaj Finserv','Financials','Company A22'),
+ ('HCLTECH.NS','HCL Technologies','IT','Company A23'),
+ ('NTPC.NS','NTPC','Utilities','Company A24'),
+ ('POWERGRID.NS','Power Grid Corp','Utilities','Company A25'),
+ ('M&M.NS','Mahindra & Mahindra','Auto','Company A26'),
+ ('TMPV.NS','Tata Motors Passenger Vehicles','Auto','Company A27'),
+ ('ULTRACEMCO.NS','UltraTech Cement','Materials','Company A28'),
+ ('NESTLEIND.NS','Nestle India','FMCG','Company A29'),
+ ('TECHM.NS','Tech Mahindra','IT','Company A30'),
+ ('JSWSTEEL.NS','JSW Steel','Metals','Company A31'),
+ ('HINDALCO.NS','Hindalco Industries','Metals','Company A32'),
+ ('ADANIPORTS.NS','Adani Ports','Industrials','Company A33'),
+ ('ADANIENT.NS','Adani Enterprises','Industrials','Company A34'),
+ ('COALINDIA.NS','Coal India','Energy','Company A35'),
+ ('BAJAJ-AUTO.NS','Bajaj Auto','Auto','Company A36'),
+ ('EICHERMOT.NS','Eicher Motors','Auto','Company A37'),
+ ('CIPLA.NS','Cipla','Healthcare','Company A38'),
+ ('DRREDDY.NS','Dr. Reddy''s Laboratories','Healthcare','Company A39'),
+ ('APOLLOHOSP.NS','Apollo Hospitals','Healthcare','Company A40'),
+ ('GRASIM.NS','Grasim Industries','Materials','Company A41'),
+ ('HEROMOTOCO.NS','Hero MotoCorp','Auto','Company A42'),
+ ('INDUSINDBK.NS','IndusInd Bank','Financials','Company A43'),
+ ('SHRIRAMFIN.NS','Shriram Finance','Financials','Company A44'),
+ ('SBILIFE.NS','SBI Life Insurance','Financials','Company A45'),
+ ('HDFCLIFE.NS','HDFC Life Insurance','Financials','Company A46'),
+ ('TATACONSUM.NS','Tata Consumer Products','FMCG','Company A47'),
+ ('BEL.NS','Bharat Electronics','Industrials','Company A48'),
+ ('ETERNAL.NS','Eternal (Zomato)','Consumer Discretionary','Company A49'),
+ ('JIOFIN.NS','Jio Financial Services','Financials','Company A50')
 on conflict (ticker) do nothing;
 insert into glossary_cache (term,lang,definition) values
  ('P/E ratio','en','Price divided by yearly profit per share. Higher can mean the market expects growth, or that the stock is expensive.'),

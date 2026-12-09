@@ -1,0 +1,5 @@
+max_stock_pct: 20
+max_sector_pct: 35
+min_cash_pct: 5
+min_holdings: 5
+max_holdings: 12
