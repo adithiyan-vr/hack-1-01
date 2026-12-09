@@ -1,0 +1,11 @@
+{
+  "max_drawdown_pct": -8.4,
+  "annualized_vol_pct": 14.2,
+  "beta_vs_nifty": 0.94,
+  "hhi_concentration": 0.149,
+  "diversification_score": 81,
+  "assumptions": [
+    "1-year daily returns vs ^NSEI",
+    "Equal weight rebalancing baseline"
+  ]
+}

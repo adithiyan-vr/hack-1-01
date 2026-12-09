@@ -37,6 +37,18 @@ class Settings(BaseSettings):
     tavily_api_key_2: str = ""
     tavily_api_key_3: str = ""
 
+    # OpenAI (M3)
+    openai_api_key_1: str = ""
+    openai_api_key_2: str = ""
+    openai_api_key_3: str = ""
+    openai_model_fast: str = "gpt-4o-mini"
+    openai_model_strong: str = "gpt-4o"
+
+    # Context.dev (M3)
+    context_dev_api_key_1: str = ""
+    context_dev_api_key_2: str = ""
+    context_dev_api_key_3: str = ""
+
     # Operational limits
     rate_limit_per_min: int = Field(default=60, ge=1)
     llm_max_output_tokens: int = Field(default=1200, ge=64)
@@ -52,6 +64,26 @@ class Settings(BaseSettings):
         return [
             k.strip()
             for k in (self.tavily_api_key_1, self.tavily_api_key_2, self.tavily_api_key_3)
+            if k and k.strip()
+        ]
+
+    @property
+    def openai_keys(self) -> List[str]:
+        return [
+            k.strip()
+            for k in (self.openai_api_key_1, self.openai_api_key_2, self.openai_api_key_3)
+            if k and k.strip()
+        ]
+
+    @property
+    def context_dev_keys(self) -> List[str]:
+        return [
+            k.strip()
+            for k in (
+                self.context_dev_api_key_1,
+                self.context_dev_api_key_2,
+                self.context_dev_api_key_3,
+            )
             if k and k.strip()
         ]
 

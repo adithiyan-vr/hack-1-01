@@ -1,0 +1,12 @@
+{
+  "id": "event-rbi-rate-hike-001",
+  "title": "Monetary Policy Statement: Repo Rate +25 bps",
+  "event_type": "real_macro",
+  "delta_bps": 25,
+  "new_repo_rate_pct": 6.75,
+  "source": "Reserve Bank of India",
+  "source_url": "https://www.rbi.org.in/",
+  "published_at": "2026-12-06T04:30:00Z",
+  "text": "Reserve Bank of India Monetary Policy Committee (MPC) decided by a majority to increase the policy repo rate under the liquidity adjustment facility (LAF) by 25 basis points to 6.75 per cent with immediate effect. Consequently, the standing deposit facility (SDF) rate stands adjusted to 6.50 per cent and the marginal standing facility (MSF) rate and the Bank Rate to 7.00 per cent. The MPC also decided to remain focused on withdrawal of accommodation to ensure that inflation progressively aligns to the target, while supporting growth.",
+  "affected_sectors": ["Financials", "Auto", "Consumer Discretionary", "Utilities"]
+}

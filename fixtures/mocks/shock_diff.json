@@ -1,0 +1,38 @@
+{
+  "shock_id": "shk-rbi-001",
+  "classification": "real_macro",
+  "state_changed": true,
+  "events": [
+    { "event": "classified", "data": { "type": "real_macro", "confidence": 0.94 } },
+    { "event": "progress", "data": { "step": "verify", "label": "Verifying RBI press release across trusted domains" } },
+    {
+      "event": "verification",
+      "data": {
+        "verdict": "supported",
+        "sources": [{ "title": "RBI Monetary Policy Statement", "url": "https://www.rbi.org.in/" }]
+      }
+    },
+    {
+      "event": "diff",
+      "data": {
+        "before": { "portfolio_beta": 0.94, "financials_forecast": 0.56 },
+        "after": { "portfolio_beta": 0.96, "financials_forecast": 0.52 },
+        "changes": [
+          {
+            "item": "HDFCBANK.NS 20d forecast",
+            "from": "56%",
+            "to": "52%",
+            "why": "Rate-sensitive financials sensitivity applied after verified +25 bps macro event"
+          }
+        ]
+      }
+    },
+    {
+      "event": "explanation",
+      "data": {
+        "text": "A verified +25 bps policy rate hike tightens wholesale funding sensitivity for banks, shifting the model-estimated probability on HDFCBANK.NS from 56% to 52%."
+      }
+    },
+    { "event": "done", "data": { "shock_id": "shk-rbi-001", "state_changed": true } }
+  ]
+}

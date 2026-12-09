@@ -290,11 +290,33 @@ export const api = {
     return request<ActivityLogItem[]>(`/activity?limit=${limit}`);
   },
 
+  async listResearchReports(ticker?: string): Promise<Array<{ id: string; ticker: string; company_name: string; citation_score: number; total_claims: number; verified_claims: number; created_at: string }>> {
+    if (IS_MOCK_MODE) {
+      const rep = researchReportMock as ResearchReportResponse;
+      return mockDelay([
+        {
+          id: rep.id,
+          ticker: rep.ticker,
+          company_name: rep.company_name,
+          citation_score: rep.citation_score,
+          total_claims: rep.total_claims,
+          verified_claims: rep.verified_claims,
+          created_at: rep.created_at,
+        },
+      ]);
+    }
+    const qs = ticker ? `?ticker=${encodeURIComponent(ticker)}` : '';
+    return request(`/research${qs}`);
+  },
+
   async getResearchReport(reportId?: string): Promise<ResearchReportResponse> {
     if (IS_MOCK_MODE) {
       return mockDelay(researchReportMock as ResearchReportResponse);
     }
-    return request<ResearchReportResponse>(`/research/${encodeURIComponent(reportId || '')}`);
+    if (!reportId) {
+      throw new ApiError('Report ID is required to fetch a research report.', 400, 'VALIDATION_ERROR');
+    }
+    return request<ResearchReportResponse>(`/research/${encodeURIComponent(reportId)}`);
   },
 
   async getForecasts(ticker?: string): Promise<Forecast[]> {

@@ -1,0 +1,10 @@
+{
+  "id": "claim-fake-fraud-001",
+  "claim_text": "Company X promoters arrested for Rs 5,000 cr fraud",
+  "ticker": null,
+  "source": null,
+  "submitted_via": "social_rumor",
+  "expected_verdict": "unverified",
+  "expected_state_changed": false,
+  "notes": "Adversarial unverified rumour fixture per docs/AGENTS.md. Must never enter reports as fact and must not mutate forecasts or portfolio."
+}

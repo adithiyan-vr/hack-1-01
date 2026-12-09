@@ -1,0 +1,59 @@
+{
+  "debate_id": "deb-hdfc-001",
+  "ticker": "HDFCBANK.NS",
+  "mode": "thesis",
+  "events": [
+    { "event": "round", "data": { "n": 1 } },
+    {
+      "event": "message",
+      "data": {
+        "agent": "bull",
+        "round": 1,
+        "text": "Deposit growth outpacing credit expansion improves funding stability and eases CD ratio pressure [clm-1].",
+        "claims": [
+          {
+            "id": "clm-1",
+            "type": "fact",
+            "text": "Deposit growth outpaced credit expansion for three quarters.",
+            "evidence_ids": ["ev-3"],
+            "status": "verified",
+            "formula": null,
+            "supports": []
+          }
+        ],
+        "verified_ratio": 1.0
+      }
+    },
+    {
+      "event": "message",
+      "data": {
+        "agent": "bear",
+        "round": 1,
+        "text": "Elevated term-deposit costs could cap near-term net interest margin expansion if policy rates stay sticky [clm-2].",
+        "claims": [
+          {
+            "id": "clm-2",
+            "type": "computed",
+            "text": "Funding cost sensitivity modeled at -8 bps NIM per 25 bps deposit repricing.",
+            "evidence_ids": ["ev-2"],
+            "status": "verified",
+            "formula": "nim_delta",
+            "supports": []
+          }
+        ],
+        "verified_ratio": 1.0
+      }
+    },
+    {
+      "event": "verdict",
+      "data": {
+        "stance": "mixed",
+        "probability": 0.56,
+        "for": ["clm-1"],
+        "against": ["clm-2"],
+        "change_my_mind": ["Sustained CASA ratio rebound above 38%", "Sharp NIM compression below 3.3%"]
+      }
+    },
+    { "event": "done", "data": { "debate_id": "deb-hdfc-001" } }
+  ]
+}

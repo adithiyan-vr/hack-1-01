@@ -1,0 +1,30 @@
+banned_phrases:
+  - "guaranteed"
+  - "sure shot"
+  - "sureshot"
+  - "risk-free"
+  - "risk free"
+  - "buy now"
+  - "sell now"
+  - "assured returns"
+  - "assured return"
+  - "100% return"
+  - "multibagger"
+  - "can't lose"
+  - "cannot lose"
+  - "double your money"
+  - "insider tip"
+  - "operator game"
+  - "get rich quick"
+
+advice_patterns:
+  - '\byou\s+should\s+(?:buy|sell|invest|short|exit|accumulate)\b'
+  - '\b(?:strong\s+buy|strong\s+sell)\b'
+  - '\bwe\s+recommend\s+(?:buying|selling|investing)\b'
+  - '\b(?:buy|sell)\s+(?:this|the)\s+stock\b'
+  - '\binvest\s+immediately\b'
+  - '\btarget\s+price\s+of\b'
+
+safe_wording_notes:
+  forecast_preferred: "model-estimated probability"
+  disclaimer: "Education, not investment advice. Not SEBI-registered advice. Paper trades only."

@@ -7,11 +7,12 @@ import {
   Card,
   CitationChip,
   DisclaimerBanner,
+  EmptyState,
   ErrorState,
   SkeletonCard,
 } from '@/components/ui';
 import { useSseStream } from '@/hooks/useSseStream';
-import { api } from '@/lib/api';
+import { api, IS_MOCK_MODE } from '@/lib/api';
 import { ReportBullet, ResearchReportResponse } from '@/types/api';
 
 export const ResearchPreviewPage: React.FC = () => {
@@ -22,13 +23,42 @@ export const ResearchPreviewPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const { status, events, isStreaming, start, stop } = useSseStream();
+  const { status, events, isStreaming, start, stop } = useSseStream({
+    onEvent: (evt) => {
+      if (evt.event === 'done') {
+        const data = evt.data as { report_id?: string };
+        if (data?.report_id) {
+          void api
+            .getResearchReport(data.report_id)
+            .then((res) => {
+              setReport(res);
+              setError(null);
+            })
+            .catch(() => {
+              // Keep existing report if fetch fails
+            });
+        }
+      }
+    },
+  });
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    api
-      .getResearchReport()
+    setError(null);
+
+    const load = async () => {
+      if (IS_MOCK_MODE) {
+        return api.getResearchReport();
+      }
+      const list = await api.listResearchReports(ticker);
+      if (list.length > 0) {
+        return api.getResearchReport(list[0].id);
+      }
+      return null;
+    };
+
+    load()
       .then((res) => {
         if (active) setReport(res);
       })
@@ -113,9 +143,13 @@ export const ResearchPreviewPage: React.FC = () => {
         <SkeletonCard lines={6} />
       ) : error ? (
         <ErrorState message={error} />
+      ) : !report ? (
+        <EmptyState
+          title={`No research report stored yet for ${ticker}`}
+          description="Run the Research SSE Stream above to gather live evidence, run Shield scans, verify citations, and compile a report."
+        />
       ) : (
-        report && (
-          <Card
+        <Card
             title={`${report.company_name} (${report.ticker})`}
             subtitle={`Verified ${report.verified_claims} of ${report.total_claims} claims · Phase 2 adds full live statements & charts`}
             action={<Badge variant="verified" label={`Citation Score ${report.citation_score}%`} size="md" />}
@@ -151,7 +185,6 @@ export const ResearchPreviewPage: React.FC = () => {
               ))}
             </div>
           </Card>
-        )
       )}
     </div>
   );
