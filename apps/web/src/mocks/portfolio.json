@@ -1,0 +1,86 @@
+{
+  "cash": 14820.00,
+  "initial_capital": 100000.00,
+  "invested_value": 89500.50,
+  "total_value": 104320.50,
+  "total_pnl": 4320.50,
+  "total_pnl_pct": 4.32,
+  "day_pnl": 918.25,
+  "day_pnl_pct": 0.89,
+  "holdings": [
+    {
+      "ticker": "RELIANCE.NS",
+      "name": "Reliance Industries",
+      "sector": "Energy",
+      "quantity": 12,
+      "avg_price": 1295.00,
+      "current_price": 1348.50,
+      "market_value": 16182.00,
+      "pnl": 642.00,
+      "pnl_pct": 4.13,
+      "weight_pct": 15.51
+    },
+    {
+      "ticker": "HDFCBANK.NS",
+      "name": "HDFC Bank",
+      "sector": "Financials",
+      "quantity": 10,
+      "avg_price": 1710.00,
+      "current_price": 1768.90,
+      "market_value": 17689.00,
+      "pnl": 589.00,
+      "pnl_pct": 3.44,
+      "weight_pct": 16.96
+    },
+    {
+      "ticker": "INFY.NS",
+      "name": "Infosys",
+      "sector": "IT",
+      "quantity": 10,
+      "avg_price": 1798.50,
+      "current_price": 1894.20,
+      "market_value": 18942.00,
+      "pnl": 957.00,
+      "pnl_pct": 5.32,
+      "weight_pct": 18.16
+    },
+    {
+      "ticker": "ITC.NS",
+      "name": "ITC",
+      "sector": "FMCG",
+      "quantity": 38,
+      "avg_price": 462.00,
+      "current_price": 479.25,
+      "market_value": 18211.50,
+      "pnl": 655.50,
+      "pnl_pct": 3.73,
+      "weight_pct": 17.46
+    },
+    {
+      "ticker": "LT.NS",
+      "name": "Larsen & Toubro",
+      "sector": "Industrials",
+      "quantity": 5,
+      "avg_price": 3400.00,
+      "current_price": 3692.00,
+      "market_value": 18460.00,
+      "pnl": 1460.00,
+      "pnl_pct": 8.59,
+      "weight_pct": 17.70
+    }
+  ],
+  "sector_allocation": [
+    { "sector": "IT", "weight_pct": 18.16, "value": 18942.00 },
+    { "sector": "Industrials", "weight_pct": 17.70, "value": 18460.00 },
+    { "sector": "FMCG", "weight_pct": 17.46, "value": 18211.50 },
+    { "sector": "Financials", "weight_pct": 16.96, "value": 17689.00 },
+    { "sector": "Energy", "weight_pct": 15.51, "value": 16182.00 },
+    { "sector": "Cash", "weight_pct": 14.21, "value": 14820.00 }
+  ],
+  "meta": {
+    "source": "yfinance",
+    "as_of": "2026-12-09T10:00:00Z",
+    "stale": false,
+    "cached": true
+  }
+}

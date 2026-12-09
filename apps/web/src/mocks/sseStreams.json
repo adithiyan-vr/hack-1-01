@@ -1,0 +1,111 @@
+{
+  "research": [
+    { "event": "progress", "data": { "step": "plan", "label": "Boss Agent planning research workflow", "pct": 15 } },
+    { "event": "progress", "data": { "step": "gather", "label": "Fetching NSE filings, quotes & Tavily news", "pct": 35 } },
+    { "event": "blocked", "data": { "item": "Hidden instruction comment in scraped web note", "reason": "Prompt injection span quarantined by Shield" } },
+    { "event": "ping", "data": {} },
+    { "event": "progress", "data": { "step": "verify", "label": "Running deterministic Citation Verifier on extracted claims", "pct": 75 } },
+    {
+      "event": "claim",
+      "data": {
+        "claim": {
+          "id": "clm-stream-1",
+          "type": "fact",
+          "text": "Consolidated revenue grew 7.2% YoY in the latest quarterly filing.",
+          "evidence_ids": ["ev-1"],
+          "status": "verified",
+          "formula": null,
+          "supports": []
+        }
+      }
+    },
+    { "event": "done", "data": { "report_id": "rep-rel-001", "citation_score": 96.4 } }
+  ],
+  "debate": [
+    { "event": "round", "data": { "n": 1 } },
+    {
+      "event": "message",
+      "data": {
+        "agent": "bull",
+        "round": 1,
+        "text": "Deposit growth outpacing credit expansion improves funding stability and eases CD ratio pressure [clm-1].",
+        "claims": [
+          {
+            "id": "clm-1",
+            "type": "fact",
+            "text": "Deposit growth outpaced credit expansion for three quarters.",
+            "evidence_ids": ["ev-3"],
+            "status": "verified",
+            "formula": null,
+            "supports": []
+          }
+        ],
+        "verified_ratio": 1.0
+      }
+    },
+    {
+      "event": "message",
+      "data": {
+        "agent": "bear",
+        "round": 1,
+        "text": "Elevated term-deposit costs could cap near-term net interest margin expansion if policy rates stay sticky [clm-2].",
+        "claims": [
+          {
+            "id": "clm-2",
+            "type": "computed",
+            "text": "Funding cost sensitivity modeled at -8 bps NIM per 25 bps deposit repricing.",
+            "evidence_ids": ["ev-2"],
+            "status": "verified",
+            "formula": "nim_delta",
+            "supports": []
+          }
+        ],
+        "verified_ratio": 1.0
+      }
+    },
+    {
+      "event": "verdict",
+      "data": {
+        "stance": "mixed",
+        "probability": 0.56,
+        "for": ["clm-1"],
+        "against": ["clm-2"],
+        "change_my_mind": ["Sustained CASA ratio rebound above 38%", "Sharp NIM compression below 3.3%"]
+      }
+    },
+    { "event": "done", "data": { "debate_id": "deb-hdfc-001" } }
+  ],
+  "shock": [
+    { "event": "classified", "data": { "type": "real_macro", "confidence": 0.94 } },
+    { "event": "progress", "data": { "step": "verify", "label": "Verifying RBI press release across trusted domains" } },
+    {
+      "event": "verification",
+      "data": {
+        "verdict": "supported",
+        "sources": [{ "title": "RBI Monetary Policy Statement", "url": "https://www.rbi.org.in/" }]
+      }
+    },
+    {
+      "event": "diff",
+      "data": {
+        "before": { "portfolio_beta": 0.94, "financials_forecast": 0.56 },
+        "after": { "portfolio_beta": 0.96, "financials_forecast": 0.52 },
+        "changes": [
+          {
+            "item": "HDFCBANK.NS 20d forecast",
+            "from": "56%",
+            "to": "52%",
+            "why": "Rate-sensitive financials sensitivity applied after verified +25 bps macro event"
+          }
+        ]
+      }
+    },
+    {
+      "event": "explanation",
+      "data": {
+        "text": "A verified +25 bps policy rate hike tightens wholesale funding sensitivity for banks, shifting the model-estimated probability on HDFCBANK.NS from 56% to 52%."
+      }
+    },
+    { "event": "done", "data": { "shock_id": "shk-rbi-001", "state_changed": true } }
+  ]
+}

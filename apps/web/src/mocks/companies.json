@@ -1,0 +1,22 @@
+[
+  { "ticker": "RELIANCE.NS", "name": "Reliance Industries", "sector": "Energy", "alias_code": "Company A01", "in_nifty50": true },
+  { "ticker": "TCS.NS", "name": "Tata Consultancy Services", "sector": "IT", "alias_code": "Company A02", "in_nifty50": true },
+  { "ticker": "HDFCBANK.NS", "name": "HDFC Bank", "sector": "Financials", "alias_code": "Company A03", "in_nifty50": true },
+  { "ticker": "INFY.NS", "name": "Infosys", "sector": "IT", "alias_code": "Company A04", "in_nifty50": true },
+  { "ticker": "ICICIBANK.NS", "name": "ICICI Bank", "sector": "Financials", "alias_code": "Company A05", "in_nifty50": true },
+  { "ticker": "HINDUNILVR.NS", "name": "Hindustan Unilever", "sector": "FMCG", "alias_code": "Company A06", "in_nifty50": true },
+  { "ticker": "ITC.NS", "name": "ITC", "sector": "FMCG", "alias_code": "Company A07", "in_nifty50": true },
+  { "ticker": "SBIN.NS", "name": "State Bank of India", "sector": "Financials", "alias_code": "Company A08", "in_nifty50": true },
+  { "ticker": "BHARTIARTL.NS", "name": "Bharti Airtel", "sector": "Telecom", "alias_code": "Company A09", "in_nifty50": true },
+  { "ticker": "LT.NS", "name": "Larsen & Toubro", "sector": "Industrials", "alias_code": "Company A10", "in_nifty50": true },
+  { "ticker": "KOTAKBANK.NS", "name": "Kotak Mahindra Bank", "sector": "Financials", "alias_code": "Company A11", "in_nifty50": true },
+  { "ticker": "AXISBANK.NS", "name": "Axis Bank", "sector": "Financials", "alias_code": "Company A12", "in_nifty50": true },
+  { "ticker": "SUNPHARMA.NS", "name": "Sun Pharma", "sector": "Healthcare", "alias_code": "Company A13", "in_nifty50": true },
+  { "ticker": "MARUTI.NS", "name": "Maruti Suzuki", "sector": "Auto", "alias_code": "Company A14", "in_nifty50": true },
+  { "ticker": "ASIANPAINT.NS", "name": "Asian Paints", "sector": "Consumer Discretionary", "alias_code": "Company A15", "in_nifty50": true },
+  { "ticker": "TATASTEEL.NS", "name": "Tata Steel", "sector": "Metals", "alias_code": "Company A16", "in_nifty50": true },
+  { "ticker": "WIPRO.NS", "name": "Wipro", "sector": "IT", "alias_code": "Company A17", "in_nifty50": true },
+  { "ticker": "TRENT.NS", "name": "Trent Limited", "sector": "Consumer Discretionary", "alias_code": "Company A18", "in_nifty50": true },
+  { "ticker": "TITAN.NS", "name": "Titan Company", "sector": "Consumer Discretionary", "alias_code": "Company A19", "in_nifty50": true },
+  { "ticker": "ONGC.NS", "name": "Oil & Natural Gas Corp", "sector": "Energy", "alias_code": "Company A20", "in_nifty50": true }
+]

@@ -1,0 +1,136 @@
+{
+  "id": "rep-rel-001",
+  "ticker": "RELIANCE.NS",
+  "company_name": "Reliance Industries",
+  "citation_score": 96.4,
+  "total_claims": 6,
+  "verified_claims": 5,
+  "created_at": "2026-12-09T09:52:00Z",
+  "sections": {
+    "overview": [
+      {
+        "text": "Reliance operates across O2C energy, digital services (Jio), and organised retail across India.",
+        "claim_ids": ["clm-1"]
+      }
+    ],
+    "financials": [
+      {
+        "text": "Consolidated revenue in the latest quarter rose 7.2% YoY supported by digital and retail scale.",
+        "claim_ids": ["clm-2"]
+      },
+      {
+        "text": "Net debt-to-EBITDA remained within historical comfort ranges at 0.82x based on reported filings.",
+        "claim_ids": ["clm-3"]
+      }
+    ],
+    "strengths": [
+      {
+        "text": "Jio subscriber additions and higher 5G data usage support recurring telecom cash flows.",
+        "claim_ids": ["clm-4"]
+      }
+    ],
+    "weaknesses": [
+      {
+        "text": "Refining and petrochemical margins remain sensitive to global crack spreads.",
+        "claim_ids": ["clm-5"]
+      }
+    ],
+    "opportunities": [
+      {
+        "text": "New energy gigafactory commissioning could diversify long-term revenue mix (AI inference).",
+        "claim_ids": ["clm-6"]
+      }
+    ],
+    "risks": [
+      {
+        "text": "Elevated capex intensity across retail and telecom requires sustained operating cash conversion.",
+        "claim_ids": ["clm-3", "clm-5"]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "clm-1",
+      "type": "fact",
+      "text": "Reliance operates across O2C, digital services, and retail segments.",
+      "evidence_ids": ["ev-1"],
+      "status": "verified",
+      "formula": null,
+      "supports": []
+    },
+    {
+      "id": "clm-2",
+      "type": "fact",
+      "text": "Consolidated revenue grew 7.2% YoY in the latest quarterly filing.",
+      "evidence_ids": ["ev-1"],
+      "status": "verified",
+      "formula": null,
+      "supports": []
+    },
+    {
+      "id": "clm-3",
+      "type": "computed",
+      "text": "Net debt-to-EBITDA calculated at 0.82x from latest balance sheet & trailing EBITDA.",
+      "evidence_ids": ["ev-2"],
+      "status": "verified",
+      "formula": "net_debt / ttm_ebitda",
+      "supports": []
+    },
+    {
+      "id": "clm-4",
+      "type": "fact",
+      "text": "Telecom ARPU improved sequentially as 5G adoption deepened.",
+      "evidence_ids": ["ev-3"],
+      "status": "verified",
+      "formula": null,
+      "supports": []
+    },
+    {
+      "id": "clm-5",
+      "type": "fact",
+      "text": "O2C margins fluctuated alongside regional Singapore GRM benchmarks.",
+      "evidence_ids": ["ev-2"],
+      "status": "verified",
+      "formula": null,
+      "supports": []
+    },
+    {
+      "id": "clm-6",
+      "type": "inference",
+      "text": "New energy investments may broaden medium-term EBITDA contribution.",
+      "evidence_ids": [],
+      "status": "unverified",
+      "formula": null,
+      "supports": ["clm-1"]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "source_type": "filing",
+      "title": "RIL Quarterly Financial Results & Press Release",
+      "url": "https://www.nseindia.com/",
+      "retrieved_at": "2026-12-09T09:49:00Z",
+      "page": 2,
+      "passage": "Consolidated revenue for the quarter increased by 7.2% year-on-year, led by sustained momentum across O2C, Jio Digital Services, and Reliance Retail."
+    },
+    {
+      "id": "ev-2",
+      "source_type": "statement",
+      "title": "Balance Sheet & O2C Segment Commentary",
+      "url": "https://www.bseindia.com/",
+      "retrieved_at": "2026-12-09T09:50:00Z",
+      "page": 5,
+      "passage": "Net debt stood at 0.82x annualized EBITDA while O2C earnings reflected softer regional refining crack spreads."
+    },
+    {
+      "id": "ev-3",
+      "source_type": "news",
+      "title": "TRAI Monthly Telecom Performance Summary",
+      "url": "https://www.moneycontrol.com/news/business",
+      "retrieved_at": "2026-12-09T09:50:30Z",
+      "page": null,
+      "passage": "Jio posted steady net subscriber additions alongside sequential ARPU improvement driven by 5G tariff migration."
+    }
+  ]
+}

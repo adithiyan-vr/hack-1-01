@@ -1,0 +1,62 @@
+{
+  "items": [
+    {
+      "id": "news-1",
+      "title": "RBI keeps liquidity stance calibrated while monitoring core CPI trends ahead of Q4",
+      "source": "Mint",
+      "url": "https://www.livemint.com/economy",
+      "published_at": "2026-12-09T09:35:00Z",
+      "summary": "Treasury yields steadied after policy minutes highlighted data-dependent liquidity management."
+    },
+    {
+      "id": "news-2",
+      "title": "Infosys expands European cloud modernization mandate with multi-year enterprise deal",
+      "source": "Economic Times",
+      "url": "https://economictimes.indiatimes.com/tech",
+      "published_at": "2026-12-09T08:50:00Z",
+      "ticker": "INFY.NS",
+      "summary": "IT services bellwether sees steady BFSI deal pipeline entering the second half."
+    },
+    {
+      "id": "news-3",
+      "title": "HDFC Bank deposit growth outpaces credit expansion for third consecutive quarter",
+      "source": "Business Standard",
+      "url": "https://www.business-standard.com/finance",
+      "published_at": "2026-12-09T07:45:00Z",
+      "ticker": "HDFCBANK.NS",
+      "summary": "Improving credit-to-deposit ratio supports net interest margin resilience."
+    },
+    {
+      "id": "news-4",
+      "title": "Reliance Jio subscriber additions steady as 5G tariff mix shifts upward",
+      "source": "Moneycontrol",
+      "url": "https://www.moneycontrol.com/news/business",
+      "published_at": "2026-12-09T06:20:00Z",
+      "ticker": "RELIANCE.NS",
+      "summary": "ARPU trajectory stays constructive according to monthly TRAI telecom disclosures."
+    },
+    {
+      "id": "news-5",
+      "title": "SEBI reminds retail investors to verify finfluencer claims via registered disclosures",
+      "source": "NSE / SEBI Circular",
+      "url": "https://www.sebi.gov.in/",
+      "published_at": "2026-12-08T14:15:00Z",
+      "summary": "Investor awareness advisory flags unverified WhatsApp and Telegram stock tip channels."
+    },
+    {
+      "id": "news-6",
+      "title": "L&T infrastructure order book crosses milestone on domestic grid and metro capex",
+      "source": "Financial Express",
+      "url": "https://www.financialexpress.com/market",
+      "published_at": "2026-12-08T11:10:00Z",
+      "ticker": "LT.NS",
+      "summary": "Execution margins remain anchored by domestic public-private transmission projects."
+    }
+  ],
+  "meta": {
+    "source": "tavily",
+    "as_of": "2026-12-09T10:00:00Z",
+    "stale": false,
+    "cached": true
+  }
+}

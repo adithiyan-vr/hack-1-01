@@ -1,0 +1,102 @@
+{
+  "gainers": [
+    {
+      "ticker": "TRENT.NS",
+      "name": "Trent Limited",
+      "sector": "Consumer Discretionary",
+      "price": 6245.50,
+      "change": 212.40,
+      "change_pct": 3.52,
+      "volume": 1842100
+    },
+    {
+      "ticker": "INFY.NS",
+      "name": "Infosys",
+      "sector": "IT",
+      "price": 1894.20,
+      "change": 44.85,
+      "change_pct": 2.43,
+      "volume": 6420500
+    },
+    {
+      "ticker": "HDFCBANK.NS",
+      "name": "HDFC Bank",
+      "sector": "Financials",
+      "price": 1768.90,
+      "change": 31.60,
+      "change_pct": 1.82,
+      "volume": 11250000
+    },
+    {
+      "ticker": "BHARTIARTL.NS",
+      "name": "Bharti Airtel",
+      "sector": "Telecom",
+      "price": 1642.15,
+      "change": 26.90,
+      "change_pct": 1.67,
+      "volume": 4890200
+    },
+    {
+      "ticker": "LT.NS",
+      "name": "Larsen & Toubro",
+      "sector": "Industrials",
+      "price": 3692.00,
+      "change": 48.25,
+      "change_pct": 1.32,
+      "volume": 2104800
+    }
+  ],
+  "losers": [
+    {
+      "ticker": "ONGC.NS",
+      "name": "Oil & Natural Gas Corp",
+      "sector": "Energy",
+      "price": 258.40,
+      "change": -5.65,
+      "change_pct": -2.14,
+      "volume": 9512000
+    },
+    {
+      "ticker": "TATASTEEL.NS",
+      "name": "Tata Steel",
+      "sector": "Metals",
+      "price": 146.85,
+      "change": -2.75,
+      "change_pct": -1.84,
+      "volume": 24100500
+    },
+    {
+      "ticker": "HINDUNILVR.NS",
+      "name": "Hindustan Unilever",
+      "sector": "FMCG",
+      "price": 2412.60,
+      "change": -32.40,
+      "change_pct": -1.32,
+      "volume": 1730400
+    },
+    {
+      "ticker": "ASIANPAINT.NS",
+      "name": "Asian Paints",
+      "sector": "Consumer Discretionary",
+      "price": 2488.10,
+      "change": -26.90,
+      "change_pct": -1.07,
+      "volume": 1420900
+    },
+    {
+      "ticker": "SUNPHARMA.NS",
+      "name": "Sun Pharma",
+      "sector": "Healthcare",
+      "price": 1784.30,
+      "change": -13.20,
+      "change_pct": -0.73,
+      "volume": 1984300
+    }
+  ],
+  "meta": {
+    "source": "yfinance",
+    "as_of": "2026-12-09T10:00:00Z",
+    "stale": false,
+    "cached": true
+  }
+}
