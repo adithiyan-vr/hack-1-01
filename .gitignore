@@ -1,0 +1,44 @@
+# --- SECRETS (public repo: never commit) ---
+.env
+.env.*
+!.env.example
+/API.md
+/Api.txt
+/api.txt
+/secrets/
+*.pem
+*.key
+# --- deps / build / caches ---
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+.vite/
+.vercel/
+.netlify/
+coverage/
+# --- models / data / big files (10 MB repo cap) ---
+*.pkl
+*.joblib
+*.onnx
+*.pt
+data/
+datasets/
+*.parquet
+*.zip
+*.pdf
+!fixtures/**/*.pdf
+*.mp4
+*.mov
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
