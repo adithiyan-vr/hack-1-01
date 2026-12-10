@@ -128,6 +128,9 @@ class TTLCache:
         with self._lock:
             self._store.pop(key, None)
 
+    def invalidate(self, key: str) -> None:
+        self.delete(key)
+
     def clear(self) -> None:
         with self._lock:
             self._store.clear()

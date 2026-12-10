@@ -5,7 +5,7 @@
 
 [build.environment]
   NODE_VERSION = "20"
-  VITE_APP_NAME = "SignalDesk"
+  VITE_APP_NAME = "Sift"
 
 # SPA fallback for React Router (BrowserRouter)
 [[redirects]]

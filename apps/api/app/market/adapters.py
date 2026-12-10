@@ -27,9 +27,9 @@ logger = logging.getLogger(__name__)
 
 SNAPSHOT_PATH = Path(__file__).resolve().parent / "snapshot.json"
 
-QUOTE_TTL_SECONDS = 60.0
+QUOTE_TTL_SECONDS = 15.0
 QUOTE_STALE_TTL_SECONDS = 1800.0
-HISTORY_TTL_SECONDS = 86400.0  # 24 h per ARCHITECTURE §5
+HISTORY_TTL_SECONDS = 300.0
 HISTORY_STALE_TTL_SECONDS = 172800.0
 
 RANGE_TO_YF_PERIOD = {
@@ -74,17 +74,83 @@ def _extract_series_from_df(df: pd.DataFrame) -> List[IndexSeriesPoint]:
     return points
 
 
+def _live_tick_overlay(ticker_obj: yf.Ticker, df_daily: pd.DataFrame) -> Dict[str, Any]:
+    """Read freshest intraday price/prev-close/range from 1m bars and fast_info."""
+    out: Dict[str, Any] = {}
+    closes = df_daily["Close"].dropna() if df_daily is not None and not df_daily.empty and "Close" in df_daily.columns else pd.Series(dtype=float)
+    if not closes.empty:
+        out["daily_last"] = float(closes.iloc[-1])
+        out["daily_prev"] = float(closes.iloc[-2]) if len(closes) >= 2 else float(closes.iloc[-1])
+
+    # Try fast_info first (low-latency real-time snapshot)
+    try:
+        fi = ticker_obj.fast_info
+        lp = getattr(fi, "last_price", None)
+        pc = getattr(fi, "previous_close", None) or getattr(fi, "regular_market_previous_close", None)
+        dh = getattr(fi, "day_high", None)
+        dl = getattr(fi, "day_low", None)
+        lv = getattr(fi, "last_volume", None)
+        mc = getattr(fi, "market_cap", None)
+        if lp and float(lp) > 0:
+            out["last_price"] = float(lp)
+        if pc and float(pc) > 0:
+            out["prev_close"] = float(pc)
+        if dh and float(dh) > 0:
+            out["day_high"] = float(dh)
+        if dl and float(dl) > 0:
+            out["day_low"] = float(dl)
+        if lv and int(lv) > 0:
+            out["volume"] = int(lv)
+        if mc and float(mc) > 0:
+            out["market_cap"] = float(mc)
+    except Exception:
+        pass
+
+    # Overlay latest 1m intraday tick if available during/after session
+    try:
+        df_1m = ticker_obj.history(period="1d", interval="1m")
+        if df_1m is not None and not df_1m.empty and "Close" in df_1m.columns:
+            c1m = df_1m["Close"].dropna()
+            if not c1m.empty:
+                out["last_price"] = float(c1m.iloc[-1])
+                if "High" in df_1m.columns and not df_1m["High"].dropna().empty:
+                    out["day_high"] = float(df_1m["High"].dropna().max())
+                if "Low" in df_1m.columns and not df_1m["Low"].dropna().empty:
+                    out["day_low"] = float(df_1m["Low"].dropna().min())
+                if "Volume" in df_1m.columns and not df_1m["Volume"].dropna().empty:
+                    intraday_vol = int(df_1m["Volume"].dropna().sum())
+                    if intraday_vol > int(out.get("volume") or 0):
+                        out["volume"] = intraday_vol
+    except Exception:
+        pass
+
+    return out
+
+
 def _fetch_indices_yfinance() -> Optional[List[MarketIndexSummary]]:
     index_specs = [("^NSEI", "NIFTY 50"), ("^BSESN", "SENSEX")]
     summaries: List[MarketIndexSummary] = []
 
     for symbol, name in index_specs:
-        df = yf.Ticker(symbol).history(period="1mo", interval="1d")
+        tk = yf.Ticker(symbol)
+        df = tk.history(period="1mo", interval="1d")
         series = _extract_series_from_df(df)
         if not series:
             continue
-        last_val = series[-1].value
-        prev_val = series[-2].value if len(series) >= 2 else last_val
+        tick = _live_tick_overlay(tk, df)
+        last_val = round(float(tick.get("last_price") or series[-1].value), 2)
+        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        if series[-1].date == today_str:
+            series[-1] = IndexSeriesPoint(date=today_str, value=last_val)
+        else:
+            # Update latest bar if session is active today
+            if tick.get("last_price") is not None and series[-1].value != last_val:
+                series.append(IndexSeriesPoint(date=today_str, value=last_val))
+
+        prev_val = float(
+            tick.get("prev_close")
+            or (series[-2].value if len(series) >= 2 else last_val)
+        )
         change = round(last_val - prev_val, 2)
         change_pct = round((change / prev_val * 100.0) if prev_val else 0.0, 2)
         summaries.append(
@@ -136,8 +202,10 @@ def _fetch_indices_nsetools() -> Optional[List[MarketIndexSummary]]:
         return None
 
 
-def get_indices() -> MarketIndicesResponse:
+def get_indices(*, refresh: bool = False) -> MarketIndicesResponse:
     """Return NIFTY 50 and SENSEX values + 1M daily series."""
+    if refresh:
+        app_cache.invalidate("market:indices")
     def _loader() -> Tuple[List[MarketIndexSummary], str, bool, str]:
         yf_res = _fetch_indices_yfinance()
         if yf_res:
@@ -273,8 +341,10 @@ def _fetch_movers_nsetools() -> Optional[Tuple[List[MoverItem], List[MoverItem]]
         return None
 
 
-def get_movers() -> MarketMoversResponse:
+def get_movers(*, refresh: bool = False) -> MarketMoversResponse:
     """Return top 5 gainers and top 5 losers across NIFTY 50."""
+    if refresh:
+        app_cache.invalidate("market:movers")
     def _loader() -> Tuple[List[MoverItem], List[MoverItem], str, bool, str]:
         yf_res = _fetch_movers_yfinance()
         if yf_res:
@@ -322,25 +392,48 @@ def _fetch_quote_yfinance(ticker: str) -> Optional[QuoteResponse]:
     closes = df["Close"].dropna()
     if closes.empty:
         return None
-    last_price = float(closes.iloc[-1])
-    prev_price = float(closes.iloc[-2]) if len(closes) >= 2 else last_price
+
+    tick = _live_tick_overlay(t, df)
+    last_price = float(tick.get("last_price") or closes.iloc[-1])
+    prev_price = float(tick.get("prev_close") or (closes.iloc[-2] if len(closes) >= 2 else last_price))
     change = round(last_price - prev_price, 2)
     change_pct = round((change / prev_price * 100.0) if prev_price else 0.0, 2)
 
-    day_high = round(float(df["High"].dropna().iloc[-1]), 2) if "High" in df.columns and not df["High"].dropna().empty else round(last_price, 2)
-    day_low = round(float(df["Low"].dropna().iloc[-1]), 2) if "Low" in df.columns and not df["Low"].dropna().empty else round(last_price, 2)
-    volume = int(df["Volume"].dropna().iloc[-1]) if "Volume" in df.columns and not df["Volume"].dropna().empty else 0
+    day_high = round(
+        float(
+            tick.get("day_high")
+            or (df["High"].dropna().iloc[-1] if "High" in df.columns and not df["High"].dropna().empty else last_price)
+        ),
+        2,
+    )
+    day_low = round(
+        float(
+            tick.get("day_low")
+            or (df["Low"].dropna().iloc[-1] if "Low" in df.columns and not df["Low"].dropna().empty else last_price)
+        ),
+        2,
+    )
+    volume = int(
+        tick.get("volume")
+        or (df["Volume"].dropna().iloc[-1] if "Volume" in df.columns and not df["Volume"].dropna().empty else 0)
+    )
 
     pe_ratio: Optional[float] = None
     market_cap_cr: Optional[float] = None
     name = meta["name"] if meta else ticker
     sector = meta["sector"] if meta else "Equity"
 
+    if tick.get("market_cap"):
+        market_cap_cr = round(float(tick["market_cap"]) / 1e7, 2)
     try:
-        fi = t.fast_info
-        mcap = getattr(fi, "market_cap", None)
-        if mcap:
-            market_cap_cr = round(float(mcap) / 1e7, 2)
+        info = t.info or {}
+        if isinstance(info, dict):
+            if isinstance(info.get("trailingPE"), (int, float)) and info["trailingPE"] > 0:
+                pe_ratio = round(float(info["trailingPE"]), 2)
+            if not meta and info.get("shortName"):
+                name = str(info["shortName"])
+            if not meta and info.get("sector"):
+                sector = str(info["sector"])
     except Exception:
         pass
 
@@ -393,10 +486,12 @@ def _fetch_quote_nsetools(ticker: str) -> Optional[QuoteResponse]:
         return None
 
 
-def get_quote(raw_ticker: str) -> QuoteResponse:
+def get_quote(raw_ticker: str, *, refresh: bool = False) -> QuoteResponse:
     """Fetch quote for a ticker or alias code with yfinance -> nsetools -> snapshot fallback."""
     ticker = normalize_ticker(raw_ticker)
     cache_key = f"market:quote:{ticker}"
+    if refresh:
+        app_cache.invalidate(cache_key)
 
     def _loader() -> QuoteResponse:
         yf_q = _fetch_quote_yfinance(ticker)

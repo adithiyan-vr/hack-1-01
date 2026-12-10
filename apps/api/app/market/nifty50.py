@@ -59,17 +59,59 @@ COMPANY_BY_TICKER: Dict[str, Dict[str, str]] = {
     item["ticker"].upper(): item for item in NIFTY_50_COMPANIES
 }
 
+COMMON_TICKER_SYNONYMS: Dict[str, str] = {
+    "SBI": "SBIN.NS",
+    "SBIBANK": "SBIN.NS",
+    "SBI BANK": "SBIN.NS",
+    "STATEBANK": "SBIN.NS",
+    "STATE BANK": "SBIN.NS",
+    "STATE BANK OF INDIA": "SBIN.NS",
+    "HDFC": "HDFCBANK.NS",
+    "HDFC BANK": "HDFCBANK.NS",
+    "ICICI": "ICICIBANK.NS",
+    "ICICI BANK": "ICICIBANK.NS",
+    "AXIS": "AXISBANK.NS",
+    "AXIS BANK": "AXISBANK.NS",
+    "KOTAK": "KOTAKBANK.NS",
+    "KOTAK BANK": "KOTAKBANK.NS",
+    "RELIANCE": "RELIANCE.NS",
+    "RELIANCE INDUSTRIES": "RELIANCE.NS",
+    "INFOSYS": "INFY.NS",
+    "TATA CONSULTANCY": "TCS.NS",
+    "L&T": "LT.NS",
+    "LNT": "LT.NS",
+    "LARSEN": "LT.NS",
+    "MARUTI": "MARUTI.NS",
+    "ZOMATO": "ETERNAL.NS",
+    "ETERNAL": "ETERNAL.NS",
+    "TATAMOTORS": "TMPV.NS",
+    "TATA MOTORS": "TMPV.NS",
+    "AIRTEL": "BHARTIARTL.NS",
+    "BHARTI": "BHARTIARTL.NS",
+    "HUL": "HINDUNILVR.NS",
+    "BAJAJ FINANCE": "BAJFINANCE.NS",
+}
+
 
 def normalize_ticker(raw_ticker: str) -> str:
-    """Normalize NSE symbol or alias code to canonical '.NS' ticker."""
-    t = raw_ticker.strip().upper()
+    """Normalize NSE symbol, common name, or alias code to canonical '.NS' ticker."""
+    t = " ".join((raw_ticker or "").strip().upper().split())
+    if not t:
+        return "RELIANCE.NS"
     if t in COMPANY_BY_TICKER:
         return t
     if f"{t}.NS" in COMPANY_BY_TICKER:
         return f"{t}.NS"
+    if t in COMMON_TICKER_SYNONYMS:
+        return COMMON_TICKER_SYNONYMS[t]
+    no_ns = t[:-3] if t.endswith(".NS") else t
+    if no_ns in COMMON_TICKER_SYNONYMS:
+        return COMMON_TICKER_SYNONYMS[no_ns]
     for item in NIFTY_50_COMPANIES:
         alias = item["alias_code"].upper()
         if t == alias or t == alias.replace("COMPANY ", ""):
+            return item["ticker"]
+        if t == item["name"].upper():
             return item["ticker"]
     if not t.startswith("^") and "." not in t:
         return f"{t}.NS"
