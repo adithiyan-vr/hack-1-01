@@ -27,8 +27,10 @@ export const ExplainerPanel: React.FC<ExplainerPanelProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const shouldShowExplanation = explainLikeNew || language !== 'en';
+
   useEffect(() => {
-    if (!explainLikeNew || !sourceText.trim()) {
+    if (!shouldShowExplanation || !sourceText.trim()) {
       setExplained(null);
       return;
     }
@@ -54,7 +56,7 @@ export const ExplainerPanel: React.FC<ExplainerPanelProps> = ({
     return () => {
       active = false;
     };
-  }, [explainLikeNew, language, sourceText]);
+  }, [shouldShowExplanation, language, sourceText]);
 
   return (
     <Card
@@ -97,10 +99,11 @@ export const ExplainerPanel: React.FC<ExplainerPanelProps> = ({
         </div>
       }
     >
-      {!explainLikeNew ? (
+      {!shouldShowExplanation ? (
         <p className="text-xs text-muted">
-          Turn on <strong className="text-ink">Explain like I&apos;m new</strong> to translate
-          jargon into {LANG_LABELS[language]} without changing any figures.
+          Turn on <strong className="text-ink">Explain like I&apos;m new</strong> or select{' '}
+          <strong className="text-ink">HI / ML</strong> to translate jargon into{' '}
+          {LANG_LABELS[language]} without changing any figures.
         </p>
       ) : loading ? (
         <div className="space-y-2">

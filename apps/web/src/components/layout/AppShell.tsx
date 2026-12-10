@@ -268,7 +268,11 @@ export const AppShell: React.FC = () => {
                   window.location.reload();
                 }}
                 title="Toggle between Mock Fixtures and Live Backend API"
-                className="hidden rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-muted transition hover:text-ink sm:inline-flex"
+                className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                  mocksActive
+                    ? 'border-pastel-sand-border bg-pastel-sand text-pastel-sand-text'
+                    : 'border-pastel-mint-border bg-pastel-mint text-pastel-mint-text'
+                }`}
               >
                 {mocksActive ? 'Mocks On' : 'Live API'}
               </button>

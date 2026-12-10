@@ -34,6 +34,21 @@ def verify_supabase_jwt(token: str, settings: Optional[Settings] = None) -> Auth
     if not token:
         raise AppError("UNAUTHENTICATED", "Missing authentication token.", status_code=401)
 
+    # Local development convenience ONLY when Supabase credentials are not configured
+    if (
+        cfg.app_env.lower() == "development"
+        and not cfg.supabase_jwt_secret.strip()
+        and not cfg.supabase_url.strip()
+        and token.startswith("mock-jwt-")
+    ):
+        uid = token[len("mock-jwt-") :].strip() or "demo-user-aarav"
+        return AuthenticatedUser(
+            id=uid,
+            email="aarav@signaldesk.local",
+            role="authenticated",
+            claims={"sub": uid, "mode": "local_dev_demo"},
+        )
+
     try:
         header = jwt.get_unverified_header(token)
     except jwt.InvalidTokenError as exc:

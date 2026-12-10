@@ -704,6 +704,54 @@ export function lookupMockGlossary(term: string, lang: SupportedLanguage): Gloss
 
 export function runMockExplain(text: string, lang: SupportedLanguage): ExplainResponse {
   const numbers = text.match(/\d+(?:[.,]\d+)?%?/g) ?? [];
+  let body = text;
+
+  if (lang === 'hi') {
+    const hiDict: Array<[RegExp, string]> = [
+      [/\bJudge stance is\b/gi, 'न्यायाधीश (Judge) का रुख'],
+      [/\bwith informational probability\b/gi, 'तथा सूचनात्मक संभावना'],
+      [/\bWhat would change the verdict:/gi, 'फैसला बदलने वाले संभावित कारक:'],
+      [/\bConsolidated revenue\b/gi, 'समेकित राजस्व'],
+      [/\brevenue\b/gi, 'राजस्व'],
+      [/\bprofit\b/gi, 'मुनाफा'],
+      [/\bvolatility\b/gi, 'अस्थिरता'],
+      [/\bportfolio\b/gi, 'पोर्टफोलियो'],
+      [/\bdrawdown\b/gi, 'गिरावट (ड्रॉडाउन)'],
+      [/\bfavourable\b/gi, 'अनुकूल'],
+      [/\bunfavourable\b/gi, 'प्रतिकूल'],
+      [/\bmixed\b/gi, 'मिश्रित'],
+      [/\bverified\b/gi, 'सत्यापित'],
+      [/\bunverified\b/gi, 'असत्यापित'],
+      [/\brisk\b/gi, 'जोखिम'],
+      [/\bmarket\b/gi, 'बाजार'],
+    ];
+    for (const [pat, repl] of hiDict) {
+      body = body.replace(pat, repl);
+    }
+  } else if (lang === 'ml') {
+    const mlDict: Array<[RegExp, string]> = [
+      [/\bJudge stance is\b/gi, 'ജഡ്ജിന്റെ നിലപാട്'],
+      [/\bwith informational probability\b/gi, 'വിവരസാധ്യത'],
+      [/\bWhat would change the verdict:/gi, 'തീരുമാനം മാറ്റാവുന്ന ഘടകങ്ങൾ:'],
+      [/\bConsolidated revenue\b/gi, 'ഏകീകൃത വരുമാനം'],
+      [/\brevenue\b/gi, 'വരുമാനം'],
+      [/\bprofit\b/gi, 'ലാഭം'],
+      [/\bvolatility\b/gi, 'ചാഞ്ചാട്ടം'],
+      [/\bportfolio\b/gi, 'പോർട്ട്‌ഫോളിയോ'],
+      [/\bdrawdown\b/gi, 'ഇടിവ്'],
+      [/\bfavourable\b/gi, 'അനുകൂലം'],
+      [/\bunfavourable\b/gi, 'പ്രതികൂലം'],
+      [/\bmixed\b/gi, 'മിശ്രിതം'],
+      [/\bverified\b/gi, 'സ്ഥിരീകരിച്ചത്'],
+      [/\bunverified\b/gi, 'സ്ഥിരീകരിക്കാത്തത്'],
+      [/\brisk\b/gi, 'അപകടസാധ്യത'],
+      [/\bmarket\b/gi, 'വിപണി'],
+    ];
+    for (const [pat, repl] of mlDict) {
+      body = body.replace(pat, repl);
+    }
+  }
+
   const prefix =
     lang === 'hi'
       ? 'सरल भाषा (Hindi): '
@@ -720,7 +768,7 @@ export function runMockExplain(text: string, lang: SupportedLanguage): ExplainRe
 
   return {
     original_text: text,
-    explained_text: `${prefix}${text}${suffix}`,
+    explained_text: `${prefix}${body}${suffix}`,
     language: lang,
     level: 'new',
     preserved_numbers: numbers,

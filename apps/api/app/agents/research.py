@@ -300,7 +300,7 @@ class ResearchAgent:
                     page=1,
                 )
 
-        # 3. Tavily news + Context.dev extraction (fallback to market news / snapshot)
+        # 3. Live multi-platform news (Tavily -> Google News + Bing News + Yahoo Finance -> market news/snapshot)
         tavily_hits = _fetch_tavily_company_news(norm_ticker, company_name, self._settings)
         if tavily_hits:
             for idx, hit in enumerate(tavily_hits[:3]):
@@ -316,23 +316,44 @@ class ResearchAgent:
                     raw_text=f"{hit['title']}. {body}".strip(),
                 )
         else:
-            snap = load_snapshot()
-            mkt_news = get_market_news(limit=6, snapshot_news=snap.get("news"))
-            relevant = [
-                n
-                for n in mkt_news.items
-                if (n.ticker and n.ticker.upper() == norm_ticker.upper())
-                or company_name.lower().split()[0] in n.title.lower()
-            ]
-            chosen = relevant if relevant else mkt_news.items[:2]
-            for item in chosen[:3]:
-                txt = f"{item.title}. {item.summary or ''}".strip()
-                _scan_and_add(
-                    source_type="news",
-                    title=f"{item.source}: {item.title}",
-                    url=item.url,
-                    raw_text=txt,
-                )
+            from app.agents.web_crosscheck import cross_check_web_sources
+
+            clean_sym = norm_ticker.replace(".NS", "").replace(".BO", "")
+            web_hits = cross_check_web_sources(
+                f"{company_name} {clean_sym} NSE stock",
+                ticker=norm_ticker,
+                settings=self._settings,
+                max_results=5,
+            )
+            if web_hits:
+                for hit in web_hits[:4]:
+                    plat = hit.get("platform") or "Web"
+                    pub = hit.get("publisher") or plat
+                    art_url = hit.get("article_url") or hit["url"]
+                    _scan_and_add(
+                        source_type="news",
+                        title=f"[{plat} · {pub}] {hit['title']}",
+                        url=art_url,
+                        raw_text=f"{hit['title']}. {hit.get('content', '')}".strip(),
+                    )
+            else:
+                snap = load_snapshot()
+                mkt_news = get_market_news(limit=6, snapshot_news=snap.get("news"))
+                relevant = [
+                    n
+                    for n in mkt_news.items
+                    if (n.ticker and n.ticker.upper() == norm_ticker.upper())
+                    or company_name.lower().split()[0] in n.title.lower()
+                ]
+                chosen = relevant if relevant else mkt_news.items[:2]
+                for item in chosen[:3]:
+                    txt = f"{item.title}. {item.summary or ''}".strip()
+                    _scan_and_add(
+                        source_type="news",
+                        title=f"{item.source}: {item.title}",
+                        url=item.url,
+                        raw_text=txt,
+                    )
 
         return ResearchGatherOutput(
             ticker=norm_ticker,

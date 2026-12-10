@@ -2,6 +2,7 @@ import logging
 import re
 from typing import Dict, List, Literal, Optional, Tuple
 
+import httpx
 from pydantic import BaseModel
 
 from app.cache import app_cache
@@ -16,6 +17,9 @@ logger = logging.getLogger(__name__)
 SupportedLanguage = Literal["en", "hi", "ml"]
 
 _NUMBER_TOKEN_RE = re.compile(r"[+-]?(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?%?")
+_PROTECTED_TOKEN_RE = re.compile(
+    r"(?:[A-Z0-9&-]{2,}\.(?:NS|BO)|[₹$]\s?[+-]?(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?%?|[+-]?(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?%?)"
+)
 
 _BUILTIN_GLOSSARY: Dict[str, Dict[str, str]] = {
     "p/e ratio": {
@@ -108,21 +112,100 @@ def numbers_preserved(original: str, candidate: str) -> bool:
     return True
 
 
+def _translate_via_web(text: str, target_lang: Literal["hi", "ml"]) -> Optional[str]:
+    """Translate text into Hindi or Malayalam while strictly preserving tickers and numbers."""
+    if not text.strip():
+        return None
+
+    tokens: List[str] = []
+
+    def _stash(match: re.Match) -> str:
+        idx = len(tokens)
+        tokens.append(match.group(0))
+        return f"__SIGTOK{idx}__"
+
+    protected = _PROTECTED_TOKEN_RE.sub(_stash, text)
+    try:
+        with httpx.Client(timeout=6.0) as client:
+            resp = client.get(
+                "https://translate.googleapis.com/translate_a/single",
+                params={
+                    "client": "gtx",
+                    "sl": "en",
+                    "tl": target_lang,
+                    "dt": "t",
+                    "q": protected[:2000],
+                },
+            )
+            resp.raise_for_status()
+            data = resp.json()
+        segments = data[0] if isinstance(data, list) and data else []
+        translated = "".join(str(seg[0]) for seg in segments if isinstance(seg, list) and seg and seg[0])
+        if not translated.strip():
+            return None
+
+        for idx, tok in enumerate(tokens):
+            translated = re.sub(
+                rf"__\s*SIGTOK\s*{idx}\s*__",
+                lambda _m, t=tok: t,
+                translated,
+                flags=re.IGNORECASE,
+            )
+        return translated.strip()
+    except Exception as exc:
+        logger.debug("Web translation fallback failed (%s): %s", target_lang, exc)
+        return None
+
+
 def _deterministic_explain(text: str, language: SupportedLanguage) -> str:
     simplified = text.strip()
     for pat, repl in _JARGON_REPLACEMENTS_EN:
         simplified = re.sub(pat, repl, simplified)
 
-    if language == "hi":
-        return (
-            f"सरल व्याख्या (नए निवेशकों के लिए): {simplified} "
-            f"(नोट: सभी आंकड़े मूल स्रोत से यथावत रखे गए हैं; यह केवल शैक्षिक जानकारी है।)"
-        )
-    if language == "ml":
-        return (
-            f"ലളിതമായ വിശദീകരണം: {simplified} "
-            f"(കുറിപ്പ്: എല്ലാ സംഖ്യകളും യഥാർത്ഥ രേഖകളിൽ നിന്ന് മാറ്റമില്ലാതെ നിലനിർത്തിയിരിക്കുന്നു.)"
-        )
+    if language in ("hi", "ml"):
+        translated = _translate_via_web(simplified, language)
+        if translated and numbers_preserved(text, translated):
+            return translated
+
+        # Offline phrase fallback when translation network is unreachable
+        offline_map = {
+            "hi": [
+                (r"\brevenue\b", "राजस्व"),
+                (r"\bprofit\b", "मुनाफा"),
+                (r"\bgrowth\b", "वृद्धि"),
+                (r"\bvolatility\b", "अस्थिरता"),
+                (r"\bportfolio\b", "पोर्टफोलियो"),
+                (r"\bdrawdown\b", "गिरावट (ड्रॉडाउन)"),
+                (r"\bprobability\b", "संभावना"),
+                (r"\bstance\b", "रुख"),
+                (r"\bfavourable\b", "अनुकूल"),
+                (r"\bunfavourable\b", "प्रतिकूल"),
+                (r"\bmixed\b", "मिश्रित"),
+                (r"\bverified\b", "सत्यापित"),
+                (r"\bunverified\b", "असत्यापित"),
+                (r"\brisk\b", "जोखिम"),
+            ],
+            "ml": [
+                (r"\brevenue\b", "വരുമാനം"),
+                (r"\bprofit\b", "ലാഭം"),
+                (r"\bgrowth\b", "വളർച്ച"),
+                (r"\bvolatility\b", "ചാഞ്ചാട്ടം"),
+                (r"\bportfolio\b", "പോർട്ട്‌ഫോളിയോ"),
+                (r"\bdrawdown\b", "ഇടിവ്"),
+                (r"\bprobability\b", "സാധ്യത"),
+                (r"\bstance\b", "നിലപാട്"),
+                (r"\bverified\b", "സ്ഥിരീകരിച്ചത്"),
+                (r"\bunverified\b", "സ്ഥിരീകരിക്കാത്തത്"),
+                (r"\brisk\b", "അപകടസാധ്യത"),
+            ],
+        }
+        localized = simplified
+        for pat, repl in offline_map[language]:
+            localized = re.sub(pat, repl, localized, flags=re.IGNORECASE)
+        if language == "hi":
+            return f"सरल व्याख्या: {localized} (सभी आंकड़े मूल स्रोत से यथावत रखे गए हैं।)"
+        return f"ലളിതമായ വിശദീകരണം: {localized} (എല്ലാ സംഖ്യകളും മാറ്റമില്ലാതെ നിലനിർത്തിയിരിക്കുന്നു.)"
+
     return f"In plain terms: {simplified}"
 
 
@@ -274,9 +357,13 @@ class ExplainerAgent:
                 definition = ""
 
         if not definition:
-            definition = (
+            en_def = (
                 f"{clean_term}: a standard market or risk metric used to evaluate financial performance and risk."
             )
+            if lang in ("hi", "ml"):
+                definition = _translate_via_web(en_def, lang) or en_def
+            else:
+                definition = en_def
 
         app_cache.set(cache_key, definition, ttl_seconds=86400.0)
         if client is not None:

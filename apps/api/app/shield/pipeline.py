@@ -157,40 +157,56 @@ def _tavily_trusted_search(
     claim_text: str,
     settings: Settings,
 ) -> List[Dict[str, str]]:
-    """Search Tavily strictly across curated trusted domains."""
-    keys = settings.tavily_keys
-    if not keys:
-        return []
+    """Search Tavily across curated trusted domains, falling back to multi-platform web cross-check."""
     trusted = list(load_trusted_domains().keys())
-    pool = KeyPool("TAVILY", keys=keys)
-    try:
-        def _search(api_key: str, _num: int) -> List[Dict[str, str]]:
-            with httpx.Client(timeout=8.0) as client:
-                resp = client.post(
-                    "https://api.tavily.com/search",
-                    json={
-                        "api_key": api_key,
-                        "query": claim_text[:280],
-                        "topic": "news",
-                        "max_results": 5,
-                        "include_domains": trusted,
-                    },
-                )
-            if resp.status_code in (401, 429) or 500 <= resp.status_code < 600:
-                raise KeyStatusError(resp.status_code)
-            resp.raise_for_status()
-            out: List[Dict[str, str]] = []
-            for r in resp.json().get("results", []):
-                title = (r.get("title") or "").strip()
-                url = (r.get("url") or "").strip()
-                content = (r.get("content") or r.get("snippet") or "").strip()
-                if title and url:
-                    out.append({"title": title, "url": url, "content": content})
-            return out
+    keys = settings.tavily_keys
+    if keys:
+        pool = KeyPool("TAVILY", keys=keys)
+        try:
+            def _search(api_key: str, _num: int) -> List[Dict[str, str]]:
+                with httpx.Client(timeout=8.0) as client:
+                    resp = client.post(
+                        "https://api.tavily.com/search",
+                        json={
+                            "api_key": api_key,
+                            "query": claim_text[:280],
+                            "topic": "news",
+                            "max_results": 5,
+                            "include_domains": trusted,
+                        },
+                    )
+                if resp.status_code in (401, 429) or 500 <= resp.status_code < 600:
+                    raise KeyStatusError(resp.status_code)
+                resp.raise_for_status()
+                out: List[Dict[str, str]] = []
+                for r in resp.json().get("results", []):
+                    title = (r.get("title") or "").strip()
+                    url = (r.get("url") or "").strip()
+                    content = (r.get("content") or r.get("snippet") or "").strip()
+                    if title and url:
+                        out.append({"title": title, "url": url, "content": content})
+                return out
 
-        return pool.execute_with_failover(_search, max_attempts=3)
+            tav_hits = pool.execute_with_failover(_search, max_attempts=3)
+            if tav_hits:
+                return tav_hits
+        except Exception as exc:
+            logger.debug("Tavily trusted search failed: %s", exc)
+
+    # Free multi-platform web cross-check fallback (Google News + Bing News) filtered to trusted domains
+    try:
+        from app.agents.web_crosscheck import cross_check_web_sources
+
+        web_hits = cross_check_web_sources(
+            claim_text,
+            domains=trusted,
+            settings=settings,
+            max_results=8,
+        )
+        trusted_hits = [h for h in web_hits if domain_credibility(h.get("url", "")) >= 75]
+        return trusted_hits
     except Exception as exc:
-        logger.debug("Tavily trusted search failed: %s", exc)
+        logger.debug("Multi-platform trusted web fallback failed: %s", exc)
         return []
 
 

@@ -46,6 +46,7 @@ import {
   MarketMoversResponse,
   MarketNewsResponse,
   PortfolioResponse,
+  ResearchSummaryItem,
 } from '@/types/api';
 
 interface DashboardState {
@@ -54,6 +55,7 @@ interface DashboardState {
   news: MarketNewsResponse | null;
   portfolio: PortfolioResponse | null;
   activity: ActivityLogItem[];
+  latestReport: ResearchSummaryItem | null;
 }
 
 export const DashboardPage: React.FC = () => {
@@ -67,6 +69,7 @@ export const DashboardPage: React.FC = () => {
     news: null,
     portfolio: null,
     activity: [],
+    latestReport: null,
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -84,14 +87,22 @@ export const DashboardPage: React.FC = () => {
     setError(null);
 
     try {
-      const [indices, movers, news, portfolio, activity] = await Promise.all([
+      const [indices, movers, news, portfolio, activity, reports] = await Promise.all([
         api.getMarketIndices(),
         api.getMarketMovers(),
         api.getMarketNews(6),
         api.getPortfolio(),
         api.getActivity(5),
+        api.listResearchReports().catch(() => []),
       ]);
-      setData({ indices, movers, news, portfolio, activity });
+      setData({
+        indices,
+        movers,
+        news,
+        portfolio,
+        activity,
+        latestReport: reports.length > 0 ? reports[0] : null,
+      });
       setLastUpdatedIso(indices.meta.as_of || new Date().toISOString());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load dashboard data.');
@@ -209,12 +220,29 @@ export const DashboardPage: React.FC = () => {
 
           <StatTile
             label="Latest Citation Score"
-            value="96.4%"
-            delta="5 / 6 verified"
-            deltaPct={1}
-            subtitle="RELIANCE.NS · Shield clean"
-            badge={<Badge variant="verified" />}
-            onClick={() => navigate('/research?ticker=RELIANCE.NS')}
+            value={data.latestReport ? `${data.latestReport.citation_score}%` : '—'}
+            delta={
+              data.latestReport
+                ? `${data.latestReport.verified_claims} / ${data.latestReport.total_claims} verified`
+                : 'No reports yet'
+            }
+            deltaPct={data.latestReport ? 1 : 0}
+            subtitle={
+              data.latestReport
+                ? `${data.latestReport.ticker} · Shield clean`
+                : 'Run AI Research Desk for live citations'
+            }
+            badge={
+              <Badge
+                variant={data.latestReport ? 'verified' : 'neutral'}
+                label={data.latestReport ? 'Verified' : 'Ready'}
+              />
+            }
+            onClick={() =>
+              navigate(
+                `/research?ticker=${encodeURIComponent(data.latestReport?.ticker || 'RELIANCE.NS')}`
+              )
+            }
           />
         </div>
       )}

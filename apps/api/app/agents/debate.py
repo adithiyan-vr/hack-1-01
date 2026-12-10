@@ -7,7 +7,7 @@ from typing import Callable, Dict, List, Literal, Optional, Tuple
 from pydantic import BaseModel, Field
 
 from app.agents.research import ResearchAgent
-from app.agents.schemas import ClaimPublic
+from app.agents.schemas import ClaimPublic, EvidencePublic
 from app.agents.store import research_store
 from app.citations.verifier import ClaimItem, EvidenceItem, verify_claims
 from app.config.settings import Settings, get_settings
@@ -51,6 +51,8 @@ class DebateRecordModel(BaseModel):
     claim_text: Optional[str] = None
     messages: List[DebateMessageModel] = Field(default_factory=list)
     verdict: Optional[DebateVerdictModel] = None
+    evidence: List[EvidencePublic] = Field(default_factory=list)
+    platforms_checked: List[str] = Field(default_factory=list)
     created_at: str
 
 
@@ -333,7 +335,9 @@ class DebateOrchestrator:
         self,
         debate: DebateRecordModel,
         user_id: str,
-    ) -> Tuple[List[ClaimItem], List[EvidenceItem], str]:
+    ) -> Tuple[List[ClaimItem], List[EvidenceItem], str, List[str]]:
+        platforms_checked: List[str] = []
+
         if debate.mode == "claim_check" and debate.claim_text:
             shield = ShieldPipeline(settings=self._settings, llm_client=self._llm)
             sh_res = shield.analyze(
@@ -341,14 +345,22 @@ class DebateOrchestrator:
                 source_label="Debate claim check",
                 user_id=user_id,
             )
+            platforms_checked = [
+                "Google News RSS",
+                "Bing News RSS",
+                "NSE/BSE/SEBI Trusted Domains",
+            ]
+            if self._settings.tavily_keys:
+                platforms_checked.insert(0, "Tavily")
+
             ev_items: List[EvidenceItem] = []
             claims: List[ClaimItem] = []
             now = _now_iso()
-            for idx, a in enumerate(sh_res.claims):
+            for a in sh_res.claims:
                 if a.sources:
-                    for s in a.sources[:2]:
+                    for s in a.sources[:3]:
                         ev_id = str(uuid.uuid4())
-                        passage = f"Trusted source ({s.domain}): {s.title}. Claim assessment: {a.verdict}."[:300]
+                        passage = f"Trusted source ({s.domain}): {s.title}. Claim '{a.text[:100]}' assessment: {a.verdict} (credibility {a.credibility}/100)."[:300]
                         ev_items.append(
                             EvidenceItem(
                                 id=ev_id,
@@ -365,21 +377,21 @@ class DebateOrchestrator:
                             ClaimItem(
                                 id=str(uuid.uuid4()),
                                 type="fact",
-                                text=f"{a.text} — source {s.domain} verdict: {a.verdict}.",
+                                text=passage,
                                 evidence_ids=[ev_id],
                             )
                         )
                 else:
                     ev_id = str(uuid.uuid4())
                     passage = (
-                        f"Shield verification on '{a.text[:140]}' found 0 corroborating trusted sources "
+                        f"Cross-check on '{a.text[:120]}' across {', '.join(platforms_checked)} found 0 corroborating trusted sources "
                         f"(credibility {a.credibility}/100, verdict: {a.verdict})."
                     )[:300]
                     ev_items.append(
                         EvidenceItem(
                             id=ev_id,
                             source_type="web",
-                            title="Shield Trusted-Domain Verification Log",
+                            title="Multi-Platform Trusted-Domain Cross-Check",
                             url="https://www.sebi.gov.in/",
                             retrieved_at=now,
                             page=None,
@@ -396,9 +408,29 @@ class DebateOrchestrator:
                         )
                     )
             ver = verify_claims(claims, ev_items)
-            return ver.claims, ev_items, sh_res.summary
+            return ver.claims, ev_items, sh_res.summary, platforms_checked
 
-        # Thesis mode: reuse user's recent report for this ticker if available, else gather live
+        # Thesis mode: gather fresh live evidence across Yahoo Finance, Google News, Bing News, & Tavily
+        platforms_checked = ["Yahoo Finance (NSE)", "Google News RSS", "Bing News RSS"]
+        if self._settings.tavily_keys:
+            platforms_checked.insert(0, "Tavily")
+
+        try:
+            ra = ResearchAgent(settings=self._settings, llm_client=self._llm)
+            gather = ra.gather_documents(debate.ticker)
+            ver, ev_items = ra.extract_and_verify(gather, user_id=user_id)
+            verified = [c for c in ver.claims if c.status == "verified"]
+            if verified:
+                return (
+                    verified,
+                    ev_items,
+                    f"Cross-checked {len(ev_items)} live sources across {', '.join(platforms_checked)} for {debate.ticker}.",
+                    platforms_checked,
+                )
+        except Exception as exc:
+            logger.warning("Live debate gather failed for %s, checking stored reports: %s", debate.ticker, exc)
+
+        # Fallback to stored report only if live gather yielded nothing
         summaries = research_store.list_reports(user_id=user_id, ticker=debate.ticker)
         if summaries:
             rep = research_store.get_report(summaries[0].id, user_id=user_id)
@@ -430,13 +462,9 @@ class DebateOrchestrator:
                     if c.status == "verified"
                 ]
                 if clm_items:
-                    return clm_items, ev_items, f"Loaded {len(clm_items)} verified claims for {debate.ticker}."
+                    return clm_items, ev_items, f"Loaded {len(clm_items)} verified claims for {debate.ticker}.", ["Stored Evidence Cache"]
 
-        ra = ResearchAgent(settings=self._settings, llm_client=self._llm)
-        gather = ra.gather_documents(debate.ticker)
-        ver, ev_items = ra.extract_and_verify(gather, user_id=user_id)
-        verified = [c for c in ver.claims if c.status == "verified"]
-        return verified, ev_items, f"Gathered {len(verified)} verified claims for {debate.ticker}."
+        return [], [], f"No verified claims gathered for {debate.ticker}.", platforms_checked
 
     def _run_turn(
         self,
@@ -555,25 +583,32 @@ class DebateOrchestrator:
             except Exception as exc:
                 logger.warning("Debate %s R%d LLM fallback: %s", agent, round_num, exc)
 
-        # Deterministic grounded turn builder
+        # Dynamic evidence-driven turn builder (uses live multi-platform claims & cited sources)
         idx_offset = {"bull": 0, "bear": 1, "neutral": 2}[agent]
+        if round_num == 2:
+            idx_offset += 1
+
         chosen: List[ClaimItem] = []
         if verified_pool:
-            chosen.append(verified_pool[idx_offset % len(verified_pool)].model_copy(deep=True))
+            primary = verified_pool[idx_offset % len(verified_pool)].model_copy(deep=True)
+            chosen.append(primary)
+            if len(verified_pool) > 1:
+                secondary = verified_pool[(idx_offset + 2) % len(verified_pool)].model_copy(deep=True)
+                if secondary.id != primary.id:
+                    chosen.append(secondary)
             if round_num == 2 and opposing_claims:
                 opp = opposing_claims[0]
                 if opp.id != chosen[0].id:
                     rebut_claim = ClaimItem(
                         id=str(uuid.uuid4()),
                         type="inference",
-                        text=f"{agent.capitalize()} rebuttal weighing {opp.id[:8]} against verified evidence (AI inference).",
+                        text=f"{agent.capitalize()} rebuttal weighing {opp.id[:8]} against live verified evidence (AI inference).",
                         evidence_ids=[],
                         supports=[chosen[0].id],
                     )
                     chosen.append(rebut_claim)
 
         ver = verify_claims(chosen + verified_pool[:1] if any(c.type == "inference" for c in chosen) else chosen, evidence_pool)
-        # Keep only the turn's own claims
         turn_ids = {c.id for c in chosen}
         checked_turn_claims = [c for c in ver.claims if c.id in turn_ids]
         verified_ratio = (
@@ -583,39 +618,90 @@ class DebateOrchestrator:
         )
 
         c0 = chosen[0] if chosen else None
+        c1 = chosen[1] if len(chosen) > 1 and chosen[1].type != "inference" else None
+        ev0 = ev_map.get(c0.evidence_ids[0]) if (c0 and c0.evidence_ids) else None
+        ev1 = ev_map.get(c1.evidence_ids[0]) if (c1 and c1.evidence_ids) else None
+        src0 = ev0.title if ev0 else "live market feeds"
+        src1 = ev1.title if ev1 else src0
+
         if debate.mode == "claim_check" and debate.claim_text:
-            if agent == "bull":
-                raw_txt = (
-                    f"Even from an optimistic lens, market claims must rest on primary disclosures rather than rumour "
-                    f"[{c0.id[:8] if c0 else 'shield'}]."
-                )
-            elif agent == "bear":
-                raw_txt = (
-                    f"Shield verification found no trusted regulatory or press corroboration for '{debate.claim_text[:100]}' "
-                    f"[{c0.id[:8] if c0 else 'shield'}]."
-                )
+            has_corroboration = any(
+                "assessment: supported" in c.text.lower() or "corroborated by" in c.text.lower()
+                for c in verified_pool
+            )
+            if has_corroboration:
+                if agent == "bull":
+                    raw_txt = (
+                        f"Cross-platform search surfaced corroborating reporting from {src0}: "
+                        f"{c0.text if c0 else debate.claim_text} [{c0.id[:8] if c0 else 'web'}]."
+                    )
+                elif agent == "bear":
+                    raw_txt = (
+                        f"Even with press matches ({src0}), investors should still confirm whether primary NSE/BSE or SEBI filings "
+                        f"match the full claim scope [{c0.id[:8] if c0 else 'web'}]."
+                    )
+                else:
+                    raw_txt = (
+                        f"Cross-checking across web press and regulatory domains ({src0}) supports parts of the claim, "
+                        f"subject to official filing updates [{c0.id[:8] if c0 else 'web'}]."
+                    )
             else:
-                raw_txt = (
-                    f"Until NSE/BSE/SEBI or major press publish confirmation, the claim remains unverified "
-                    f"[{c0.id[:8] if c0 else 'shield'}]."
-                )
+                if agent == "bull":
+                    raw_txt = (
+                        f"Any upside or turnaround thesis must remain strictly grounded in verified disclosures rather than unconfirmed rumours "
+                        f"[{c0.id[:8] if c0 else 'shield'}]."
+                    )
+                elif agent == "bear":
+                    raw_txt = (
+                        f"Cross-checking across Google News, Bing News, and NSE/SEBI domains found zero corroboration for "
+                        f"'{debate.claim_text[:90]}' [{c0.id[:8] if c0 else 'shield'}]."
+                    )
+                else:
+                    raw_txt = (
+                        f"No trusted regulatory notice or business press article confirmed the claim across checked platforms; "
+                        f"status stays unverified [{c0.id[:8] if c0 else 'shield'}]."
+                    )
         else:
-            snippet = c0.text if c0 else f"verified disclosures for {debate.ticker}"
+            snippet0 = c0.text if c0 else f"live quotes for {debate.ticker}"
+            snippet1 = c1.text if c1 else ""
             if round_num == 1:
                 if agent == "bull":
-                    raw_txt = f"Opening thesis highlights constructive fundamentals and price resilience: {snippet} [{c0.id[:8] if c0 else 'ev'}]."
+                    raw_txt = (
+                        f"Bullish case grounded in {src0}: {snippet0}"
+                        + (f" Supporting context ({src1}): {snippet1}" if snippet1 else "")
+                        + f" [{c0.id[:8] if c0 else 'ev'}]."
+                    )
                 elif agent == "bear":
-                    raw_txt = f"Counter-thesis stresses valuation discipline and sector headwinds around {snippet} [{c0.id[:8] if c0 else 'ev'}]."
+                    raw_txt = (
+                        f"Bearish risk check from {src0}: {snippet0}"
+                        + (f" Cross-platform news ({src1}) warrants caution: {snippet1}" if snippet1 else "")
+                        + f" [{c0.id[:8] if c0 else 'ev'}]."
+                    )
                 else:
-                    raw_txt = f"Balanced view weighs verified evidence across momentum and business trends: {snippet} [{c0.id[:8] if c0 else 'ev'}]."
+                    raw_txt = (
+                        f"Neutral synthesis across {len(evidence_pool)} live sources ({src0}): {snippet0}"
+                        + (f" Alongside {src1}: {snippet1}" if snippet1 else "")
+                        + f" [{c0.id[:8] if c0 else 'ev'}]."
+                    )
             else:
-                opp_ref = opposing_claims[0].id[:8] if opposing_claims else "prior"
+                opp_claim = opposing_claims[0] if opposing_claims else None
+                opp_ref = opp_claim.id[:8] if opp_claim else "prior"
+                opp_snip = (opp_claim.text[:90] + "...") if opp_claim and len(opp_claim.text) > 90 else (opp_claim.text if opp_claim else "prior argument")
                 if agent == "bull":
-                    raw_txt = f"Rebutting [{opp_ref}], verified operating data supports steady execution for {debate.ticker} [{c0.id[:8] if c0 else 'ev'}]."
+                    raw_txt = (
+                        f"Rebutting [{opp_ref}] ('{opp_snip}'), {src0} shows: {snippet0} "
+                        f"[{c0.id[:8] if c0 else 'ev'}]."
+                    )
                 elif agent == "bear":
-                    raw_txt = f"Addressing [{opp_ref}], near-term margin sensitivity and macro uncertainty keep downside risks relevant [{c0.id[:8] if c0 else 'ev'}]."
+                    raw_txt = (
+                        f"Challenging [{opp_ref}] ('{opp_snip}'), downside sensitivity remains anchored by {src0}: {snippet0} "
+                        f"[{c0.id[:8] if c0 else 'ev'}]."
+                    )
                 else:
-                    raw_txt = f"Synthesizing [{opp_ref}] and verified data, the evidence points to a balanced risk-reward profile [{c0.id[:8] if c0 else 'ev'}]."
+                    raw_txt = (
+                        f"Weighing [{opp_ref}] against live evidence from {src0}: {snippet0} "
+                        f"[{c0.id[:8] if c0 else 'ev'}]."
+                    )
 
         guarded = enforce_guardrails(raw_txt, agent_name=agent)
         pub_claims = [
@@ -706,11 +792,23 @@ class DebateOrchestrator:
                 logger.warning("Judge LLM fallback: %s", exc)
 
         if debate.mode == "claim_check":
-            stance: Literal["favourable", "unfavourable", "mixed"] = "unfavourable"
-            cmm = [
-                "Official filing on NSE/BSE or SEBI circular confirming the claim",
-                "Corroboration from at least two major regulated financial news outlets",
-            ]
+            has_corroboration = any(
+                "assessment: supported" in c.text.lower() or "corroborated by" in c.text.lower()
+                for c in verified_pool
+            )
+            if has_corroboration:
+                stance = "favourable"
+                base_prob = max(base_prob, 0.72)
+                cmm = [
+                    "Official NSE/BSE corporate filing contradicting press reports",
+                    "Updated regulatory clarification from SEBI or RBI",
+                ]
+            else:
+                stance = "unfavourable"
+                cmm = [
+                    "Official filing on NSE/BSE or SEBI circular confirming the claim",
+                    "Corroboration from at least two major regulated financial news outlets",
+                ]
         else:
             stance = "favourable" if base_prob >= 0.58 else ("unfavourable" if base_prob <= 0.42 else "mixed")
             cmm = [
@@ -762,10 +860,17 @@ class DebateOrchestrator:
                             },
                         )
             _emit("verdict", debate.verdict.model_dump(by_alias=True))
-            _emit("done", {"debate_id": debate.id})
+            _emit(
+                "done",
+                {
+                    "debate_id": debate.id,
+                    "platforms_checked": debate.platforms_checked,
+                    "evidence": [e.model_dump() for e in debate.evidence],
+                },
+            )
             return debate
 
-        verified_pool, evidence_pool, context_note = self._prepare_evidence(debate, user_id)
+        verified_pool, evidence_pool, context_note, platforms_checked = self._prepare_evidence(debate, user_id)
         messages: List[DebateMessageModel] = []
         all_claims: Dict[str, ClaimItem] = {c.id: c for c in verified_pool}
 
@@ -796,7 +901,26 @@ class DebateOrchestrator:
                 )
 
         verdict = self._run_judge(debate=debate, messages=messages, verified_pool=verified_pool)
-        completed = debate.model_copy(update={"messages": messages, "verdict": verdict})
+        pub_evidence = [
+            EvidencePublic(
+                id=ev.id,
+                source_type=ev.source_type,
+                title=ev.title,
+                url=ev.url,
+                retrieved_at=ev.retrieved_at,
+                page=ev.page,
+                passage=ev.passage[:300],
+            )
+            for ev in evidence_pool
+        ]
+        completed = debate.model_copy(
+            update={
+                "messages": messages,
+                "verdict": verdict,
+                "evidence": pub_evidence,
+                "platforms_checked": platforms_checked,
+            }
+        )
         debate_store.save_completed(
             user_id=user_id,
             debate=completed,
@@ -808,12 +932,19 @@ class DebateOrchestrator:
             agent="judge",
             action="debate_verdict",
             model=self._llm.resolve_model("strong") if self._llm.is_configured else "deterministic",
-            summary=f"Debate {completed.ticker} ({completed.mode}): {verdict.stance} ({int(verdict.probability * 100)}%)",
+            summary=f"Debate {completed.ticker} ({completed.mode}): {verdict.stance} ({int(verdict.probability * 100)}%) across {len(platforms_checked)} platforms",
             user_id=user_id,
             request_id=request_id,
             status="ok",
         )
 
         _emit("verdict", verdict.model_dump(by_alias=True))
-        _emit("done", {"debate_id": completed.id})
+        _emit(
+            "done",
+            {
+                "debate_id": completed.id,
+                "platforms_checked": platforms_checked,
+                "evidence": [e.model_dump() for e in pub_evidence],
+            },
+        )
         return completed

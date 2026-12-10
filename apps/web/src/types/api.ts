@@ -260,6 +260,8 @@ export interface DebateRecord {
   claim_text?: string | null;
   messages: DebateMessage[];
   verdict: DebateVerdict | null;
+  evidence?: Evidence[];
+  platforms_checked?: string[];
   created_at: string;
 }
 

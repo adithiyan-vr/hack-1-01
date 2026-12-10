@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { History, Play, Scale, Square } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ExternalLink, Globe, History, Play, Scale, Square } from 'lucide-react';
 import {
   AgentAvatar,
   Badge,
@@ -20,6 +20,7 @@ import {
   DebateMode,
   DebateRecord,
   DebateVerdict,
+  Evidence,
 } from '@/types/api';
 
 export const DebateRoomPage: React.FC = () => {
@@ -32,6 +33,7 @@ export const DebateRoomPage: React.FC = () => {
   const [selectedDebate, setSelectedDebate] = useState<DebateRecord | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const hasAutoSelectedRef = useRef(false);
 
   const {
     status: sseStatus,
@@ -49,7 +51,8 @@ export const DebateRoomPage: React.FC = () => {
     try {
       const list = await api.listDebates();
       setHistory(list);
-      if (!selectedDebate && list.length > 0) {
+      if (!hasAutoSelectedRef.current && list.length > 0) {
+        hasAutoSelectedRef.current = true;
         setSelectedDebate(list[0]);
       }
     } catch (err) {
@@ -57,11 +60,17 @@ export const DebateRoomPage: React.FC = () => {
     } finally {
       setLoadingHistory(false);
     }
-  }, [selectedDebate]);
+  }, []);
 
   useEffect(() => {
     void loadHistory();
   }, [loadHistory]);
+
+  useEffect(() => {
+    if (sseStatus === 'completed') {
+      void loadHistory();
+    }
+  }, [sseStatus, loadHistory]);
 
   const handleStartDebate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,10 +132,29 @@ export const DebateRoomPage: React.FC = () => {
     return verdictEvent ? (verdictEvent.data as DebateVerdict) : null;
   }, [events]);
 
+  const streamedDoneMeta = useMemo<{
+    evidence: Evidence[];
+    platforms_checked: string[];
+  }>(() => {
+    const doneEvt = events.find((e) => e.event === 'done');
+    if (!doneEvt || typeof doneEvt.data !== 'object' || !doneEvt.data) {
+      return { evidence: [], platforms_checked: [] };
+    }
+    const d = doneEvt.data as { evidence?: Evidence[]; platforms_checked?: string[] };
+    return {
+      evidence: Array.isArray(d.evidence) ? d.evidence : [],
+      platforms_checked: Array.isArray(d.platforms_checked) ? d.platforms_checked : [],
+    };
+  }, [events]);
+
   const activeMessages =
     events.length > 0 ? streamedMessages : selectedDebate?.messages ?? [];
   const activeVerdict =
     events.length > 0 ? streamedVerdict : selectedDebate?.verdict ?? null;
+  const activeEvidence =
+    events.length > 0 ? streamedDoneMeta.evidence : selectedDebate?.evidence ?? [];
+  const activePlatforms =
+    events.length > 0 ? streamedDoneMeta.platforms_checked : selectedDebate?.platforms_checked ?? [];
 
   const currentRound = useMemo(() => {
     const roundEvents = events.filter((e) => e.event === 'round');
@@ -312,7 +340,12 @@ export const DebateRoomPage: React.FC = () => {
                     {msg.claims.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {msg.claims.map((clm) => (
-                          <CitationChip key={clm.id} claim={clm} label={clm.id.toUpperCase()} />
+                          <CitationChip
+                            key={clm.id}
+                            claim={clm}
+                            evidence={activeEvidence}
+                            label={clm.id.toUpperCase()}
+                          />
                         ))}
                       </div>
                     )}
@@ -378,6 +411,56 @@ export const DebateRoomPage: React.FC = () => {
                   ))}
                 </ul>
               </div>
+            </Card>
+          )}
+
+          {(activePlatforms.length > 0 || activeEvidence.length > 0) && (
+            <Card
+              title="Cross-Checked Web Platforms & Sources"
+              subtitle="Live multi-platform verification sources inspected before generating agent turns"
+              action={<Globe className="h-4 w-4 text-forest" aria-hidden />}
+            >
+              {activePlatforms.length > 0 && (
+                <div className="mb-3 flex flex-wrap gap-1.5">
+                  {activePlatforms.map((plat) => (
+                    <span
+                      key={plat}
+                      className="rounded-full border border-pastel-mint-border bg-pastel-mint/60 px-2.5 py-0.5 text-[11px] font-medium text-pastel-mint-text"
+                    >
+                      {plat}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {activeEvidence.length > 0 && (
+                <div className="space-y-2">
+                  {activeEvidence.slice(0, 6).map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="rounded-xl border border-border bg-surface-soft p-3 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-ink">{ev.title}</span>
+                        <span className="shrink-0 rounded-full border border-border bg-surface px-2 py-0.5 text-[10px] uppercase text-muted">
+                          {ev.source_type}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-muted">{ev.passage}</p>
+                      {ev.url && (
+                        <a
+                          href={ev.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-forest hover:underline"
+                        >
+                          <span>{ev.url}</span>
+                          <ExternalLink className="h-3 w-3" aria-hidden />
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
           )}
 
