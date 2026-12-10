@@ -13,6 +13,7 @@ import {
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatIstTime } from '@/lib/format';
+import { useT, useTranslatedMap } from '@/lib/i18n';
 import { EvidenceExplorerRow, ResearchSummaryItem } from '@/types/api';
 
 export const EvidenceExplorerPage: React.FC = () => {
@@ -85,15 +86,21 @@ export const EvidenceExplorerPage: React.FC = () => {
     }
   };
 
+  const { t } = useT();
+  const { tr } = useTranslatedMap([
+    ...filteredRows.map((r) => r.claim.text),
+    ...filteredRows.flatMap((r) => r.evidence.map((e) => e.passage)),
+  ]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-            Citation Verification Audit
+            {t('evidence.eyebrow')}
           </p>
           <h1 className="mt-1 font-display text-3xl tracking-tight text-ink sm:text-4xl">
-            Evidence Explorer
+            {t('evidence.title')}
           </h1>
           <p className="mt-1 text-xs text-muted">
             Inspect verbatim passages (&le;300 chars), document types, and deterministic{' '}
@@ -107,20 +114,20 @@ export const EvidenceExplorerPage: React.FC = () => {
       {/* Citation Accuracy Summary Tiles */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatTile
-          label="Citation Accuracy"
+          label={t('evidence.accuracy')}
           value={`${stats.accuracy}%`}
           delta={`${stats.verified} / ${stats.total} verified`}
           deltaPct={stats.accuracy >= 80 ? 1 : 0}
           badge={<Badge variant={stats.accuracy >= 80 ? 'verified' : 'unverified'} />}
         />
         <StatTile
-          label="Verified Claims"
+          label={t('evidence.verified')}
           value={String(stats.verified)}
           subtitle="Passed deterministic passage / formula checks"
           badge={<Badge variant="verified" />}
         />
         <StatTile
-          label="Unverified Claims"
+          label={t('evidence.unverified')}
           value={String(stats.unverified)}
           subtitle="Excluded from report bodies; surfaced here for audit"
           badge={<Badge variant="unverified" />}
@@ -239,7 +246,7 @@ export const EvidenceExplorerPage: React.FC = () => {
                     isVerified ? 'text-ink' : 'text-muted'
                   }`}
                 >
-                  {claim.text}
+                  {tr(claim.text)}
                 </p>
 
                 {claim.formula && (
@@ -276,7 +283,7 @@ export const EvidenceExplorerPage: React.FC = () => {
                         </div>
 
                         <blockquote className="mt-2 rounded-lg border-l-2 border-accent bg-surface px-3 py-2 text-xs leading-relaxed text-ink">
-                          “{ev.passage}”
+                          “{tr(ev.passage)}”
                         </blockquote>
 
                         {ev.url && (

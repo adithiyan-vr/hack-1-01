@@ -16,6 +16,7 @@ TEST_SECRET = "super-secret-test-jwt-key-for-unit-tests-only"
 
 def _override_settings() -> Settings:
     return Settings(
+        _env_file=None,
         supabase_jwt_secret=TEST_SECRET,
         supabase_url="",
         supabase_service_role_key="",
@@ -68,10 +69,10 @@ def test_explainer_preserves_numbers_and_rejects_llm_number_drift():
         )
 
     client = OpenAIClient(
-        settings=Settings(openai_api_key_1="mock-openai-k1", openai_model_fast="gpt-4o-mini"),
+        settings=Settings(_env_file=None, openai_api_key_1="mock-openai-k1", openai_model_fast="gpt-4o-mini"),
         transport=httpx.MockTransport(bad_num_handler),
     )
-    agent = ExplainerAgent(settings=Settings(openai_api_key_1="mock-openai-k1"), llm_client=client)
+    agent = ExplainerAgent(settings=Settings(_env_file=None, openai_api_key_1="mock-openai-k1"), llm_client=client)
     res = agent.explain(text="Consolidated EBITDA margin stood at 7.2% YoY.", language="hi")
     assert "7.2%" in res.explained_text
     assert "9.9%" not in res.explained_text
@@ -108,5 +109,28 @@ def test_explain_and_glossary_endpoints_en_hi_ml():
         g_ml = client.get("/api/v1/glossary/Beta?lang=ml", headers=headers)
         assert g_ml.status_code == 200
         assert g_ml.json()["lang"] == "ml"
+
+        batch_resp = client.post(
+            "/api/v1/explain/batch",
+            headers=headers,
+            json={
+                "texts": [
+                    "Consolidated EBITDA grew 7.2% over the 20-day window.",
+                    "Portfolio drawdown stays below 4.5% threshold.",
+                ],
+                "language": "hi",
+            },
+        )
+        assert batch_resp.status_code == 200
+        batch_body = batch_resp.json()
+        assert batch_body["language"] == "hi"
+        assert len(batch_body["translations"]) == 2
+        assert "7.2%" in batch_body["translations"][0]
+        assert "4.5%" in batch_body["translations"][1]
     finally:
         app.dependency_overrides.clear()
+
+
+def test_numbers_preserved_handles_hyphenated_numbers():
+    assert numbers_preserved("20-day volatility rose 5.2%.", "20 दिन की अस्थिरता 5.2% बढ़ी।") is True
+    assert numbers_preserved("20-day volatility rose 5.2%.", "25 दिन की अस्थिरता 5.2% बढ़ी।") is False

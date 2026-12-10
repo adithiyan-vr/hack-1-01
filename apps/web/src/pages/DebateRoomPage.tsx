@@ -14,6 +14,7 @@ import {
 import { useSseStream } from '@/hooks/useSseStream';
 import { api } from '@/lib/api';
 import { formatIstTime } from '@/lib/format';
+import { useT, useTranslatedMap } from '@/lib/i18n';
 import {
   Claim,
   DebateMessage,
@@ -172,15 +173,21 @@ export const DebateRoomPage: React.FC = () => {
       )}%. What would change the verdict: ${activeVerdict.change_my_mind.join('; ')}.`
     : '';
 
+  const { t } = useT();
+  const { tr } = useTranslatedMap([
+    ...activeMessages.map((m) => m.text),
+    ...(activeVerdict ? activeVerdict.change_my_mind : []),
+  ]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-            Structured Adversarial Reasoning
+            {t('debate.eyebrow')}
           </p>
           <h1 className="mt-1 font-display text-3xl tracking-tight text-ink sm:text-4xl">
-            Multi-Agent Debate Room
+            {t('debate.title')}
           </h1>
           <p className="mt-1 text-xs text-muted">
             Bull, Bear, and Neutral debate across 2 rebuttal rounds before the Judge issues a
@@ -274,7 +281,7 @@ export const DebateRoomPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 rounded-full border border-pastel-rose-border bg-pastel-rose px-4 py-2 text-xs font-semibold text-pastel-rose-text"
               >
                 <Square className="h-3.5 w-3.5" aria-hidden />
-                <span>Stop Debate</span>
+                <span>{t('debate.stop')}</span>
               </button>
             ) : (
               <button
@@ -282,7 +289,7 @@ export const DebateRoomPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 rounded-full bg-forest px-4 py-2 text-xs font-semibold text-white transition hover:bg-forest-hover"
               >
                 <Play className="h-3.5 w-3.5" aria-hidden />
-                <span>Launch 2-Round Debate</span>
+                <span>{t('debate.launch')}</span>
               </button>
             )}
           </div>
@@ -335,7 +342,7 @@ export const DebateRoomPage: React.FC = () => {
                       />
                     </div>
 
-                    <p className="mt-3 text-xs leading-relaxed text-ink sm:text-sm">{msg.text}</p>
+                    <p className="mt-3 text-xs leading-relaxed text-ink sm:text-sm">{tr(msg.text)}</p>
 
                     {msg.claims.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -359,7 +366,7 @@ export const DebateRoomPage: React.FC = () => {
           {activeVerdict && (
             <Card
               tone="sky"
-              title="Judge Verdict"
+              title={t('debate.verdict')}
               subtitle="Informational probability view — Forecast Engine remains the quantitative source of truth"
               action={<AgentAvatar agent="judge" showLabel size="md" />}
             >
@@ -407,7 +414,7 @@ export const DebateRoomPage: React.FC = () => {
                 </h4>
                 <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-ink sm:text-sm">
                   {activeVerdict.change_my_mind.map((item, idx) => (
-                    <li key={idx}>{item}</li>
+                    <li key={idx}>{tr(item)}</li>
                   ))}
                 </ul>
               </div>

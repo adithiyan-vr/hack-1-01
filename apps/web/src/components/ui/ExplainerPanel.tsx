@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Languages, Sparkles } from 'lucide-react';
 import { api } from '@/lib/api';
-import { usePreferences } from '@/lib/preferences';
+import { useT } from '@/lib/i18n';
+import { useOptionalPreferences } from '@/lib/preferences';
 import { SupportedLanguage } from '@/types/api';
 import { Badge } from './Badge';
 import { Card } from './Card';
@@ -20,9 +21,10 @@ const LANG_LABELS: Record<SupportedLanguage, string> = {
 
 export const ExplainerPanel: React.FC<ExplainerPanelProps> = ({
   sourceText,
-  title = 'Plain-Language Explainer',
+  title,
 }) => {
-  const { language, setLanguage, explainLikeNew, setExplainLikeNew } = usePreferences();
+  const { language, setLanguage, explainLikeNew, setExplainLikeNew } = useOptionalPreferences();
+  const { t } = useT();
   const [explained, setExplained] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,8 +64,8 @@ export const ExplainerPanel: React.FC<ExplainerPanelProps> = ({
     <Card
       tone="sky"
       padding="sm"
-      title={title}
-      subtitle="Numbers are preserved strictly from verified data."
+      title={title ?? t('common.explainTitle')}
+      subtitle={t('common.explainSubtitle')}
       action={
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-full border border-border bg-surface p-0.5">
@@ -87,6 +89,7 @@ export const ExplainerPanel: React.FC<ExplainerPanelProps> = ({
             type="button"
             onClick={() => setExplainLikeNew(!explainLikeNew)}
             aria-pressed={explainLikeNew}
+            aria-label={explainLikeNew ? "Explain like I'm new: ON" : "Explain like I'm new"}
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
               explainLikeNew
                 ? 'border-forest bg-forest text-white'
@@ -94,7 +97,7 @@ export const ExplainerPanel: React.FC<ExplainerPanelProps> = ({
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden />
-            <span>{explainLikeNew ? "Explain like I'm new: ON" : "Explain like I'm new"}</span>
+            <span>{explainLikeNew ? t('common.explainToggleOn') : t('common.explainToggleOff')}</span>
           </button>
         </div>
       }
@@ -118,7 +121,7 @@ export const ExplainerPanel: React.FC<ExplainerPanelProps> = ({
             <Badge variant="neutral" label={LANG_LABELS[language]} />
             <span className="inline-flex items-center gap-1 text-[11px] text-muted">
               <Languages className="h-3 w-3" aria-hidden />
-              <span>Jargon simplified</span>
+              <span>{t('common.jargonSimplified')}</span>
             </span>
           </div>
           <p className="text-xs leading-relaxed text-ink sm:text-sm">{explained}</p>

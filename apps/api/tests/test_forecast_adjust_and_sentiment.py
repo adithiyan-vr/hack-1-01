@@ -34,7 +34,7 @@ def test_forecast_adjust_clamps_to_10pp_and_integrates_with_m2_hook():
         )
 
     client = OpenAIClient(
-        settings=Settings(openai_api_key_1="mock-openai-k1", openai_model_fast="gpt-4o-mini"),
+        settings=Settings(_env_file=None, openai_api_key_1="mock-openai-k1", openai_model_fast="gpt-4o-mini"),
         transport=httpx.MockTransport(handler),
     )
     res = adjust_forecast(
@@ -61,7 +61,7 @@ def test_forecast_adjust_returns_zero_when_unconfigured():
         ticker="TCS.NS",
         baseline_probability=0.55,
         features={"mom_20d": 0.01},
-        settings=Settings(openai_api_key_1="", openai_api_key_2="", openai_api_key_3=""),
+        settings=Settings(_env_file=None, openai_api_key_1="", openai_api_key_2="", openai_api_key_3=""),
     )
     assert res["adjustment_pp"] == 0.0
     assert "not applied" in res["reason"].lower()
@@ -76,7 +76,7 @@ def test_market_analysis_agent_computes_regime_and_verified_claims():
     for t in ("RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "ICICIBANK.NS"):
         constituents[t] = pd.DataFrame({"Close": np.linspace(1000.0, 1180.0, len(dates))}, index=dates)
 
-    agent = MarketAnalysisAgent(settings=Settings(openai_api_key_1=""))
+    agent = MarketAnalysisAgent(settings=Settings(_env_file=None, openai_api_key_1=""))
     res = agent.analyze(nifty_df=nifty_df, constituent_dfs=constituents)
 
     assert res.regime == "bullish"
@@ -88,7 +88,7 @@ def test_market_analysis_agent_computes_regime_and_verified_claims():
 
 
 def test_social_sentiment_agent_handles_small_sample_and_hype():
-    agent = SocialSentimentAgent(settings=Settings(openai_api_key_1="", tavily_api_key_1=""))
+    agent = SocialSentimentAgent(settings=Settings(_env_file=None, openai_api_key_1="", tavily_api_key_1=""))
 
     small = agent.analyze("RELIANCE.NS", posts=["Post 1 strong", "Post 2 bullish"])
     assert small.label == "insufficient data"

@@ -14,6 +14,7 @@ TEST_SECRET = "super-secret-test-jwt-key-for-unit-tests-only"
 
 def _override_settings() -> Settings:
     return Settings(
+        _env_file=None,
         supabase_jwt_secret=TEST_SECRET,
         supabase_url="",
         supabase_service_role_key="",

@@ -662,6 +662,26 @@ export const api = {
     });
   },
 
+  async explainBatch(texts: string[], language: SupportedLanguage): Promise<string[]> {
+    if (language === 'en' || texts.length === 0) {
+      return texts;
+    }
+    if (shouldUseMocks()) {
+      return mockDelay(
+        texts.map((txt) => runMockExplain(txt, language, { rawOnly: true }).explained_text),
+        90
+      );
+    }
+    const res = await request<{ language: SupportedLanguage; translations: string[] }>(
+      '/explain/batch',
+      {
+        method: 'POST',
+        body: JSON.stringify({ texts, language, level: 'new' }),
+      }
+    );
+    return res.translations;
+  },
+
   async getGlossaryTerm(term: string, lang: SupportedLanguage): Promise<GlossaryEntry> {
     if (shouldUseMocks()) {
       return mockDelay(lookupMockGlossary(term, lang), 70);

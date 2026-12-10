@@ -702,7 +702,11 @@ export function lookupMockGlossary(term: string, lang: SupportedLanguage): Gloss
   };
 }
 
-export function runMockExplain(text: string, lang: SupportedLanguage): ExplainResponse {
+export function runMockExplain(
+  text: string,
+  lang: SupportedLanguage,
+  options?: { rawOnly?: boolean }
+): ExplainResponse {
   const numbers = text.match(/\d+(?:[.,]\d+)?%?/g) ?? [];
   let body = text;
 
@@ -712,11 +716,25 @@ export function runMockExplain(text: string, lang: SupportedLanguage): ExplainRe
       [/\bwith informational probability\b/gi, 'तथा सूचनात्मक संभावना'],
       [/\bWhat would change the verdict:/gi, 'फैसला बदलने वाले संभावित कारक:'],
       [/\bConsolidated revenue\b/gi, 'समेकित राजस्व'],
+      [/\bNet debt-to-EBITDA\b/gi, 'शुद्ध ऋण-से-EBITDA'],
+      [/\boperating cash flows?\b/gi, 'परिचालन नकदी प्रवाह'],
+      [/\brecurring telecom cash flows\b/gi, 'नियमित टेलीकॉम नकदी प्रवाह'],
+      [/\bsubscriber additions\b/gi, 'ग्राहकों की संख्या में वृद्धि'],
+      [/\bdeposit growth\b/gi, 'जमा राशि में वृद्धि'],
+      [/\bcredit expansion\b/gi, 'ऋण विस्तार'],
+      [/\bretail scale\b/gi, 'रिटेल विस्तार'],
+      [/\bPrompt injection\b/gi, 'प्रॉम्प्ट इंजेक्शन'],
+      [/\bquarantined\b/gi, 'क्वारंटीन (अलग) किया गया'],
+      [/\bno changes were made\b/gi, 'कोई बदलाव नहीं किया गया'],
       [/\brevenue\b/gi, 'राजस्व'],
       [/\bprofit\b/gi, 'मुनाफा'],
+      [/\bmargins?\b/gi, 'मार्जिन'],
+      [/\bgrowth\b/gi, 'वृद्धि'],
       [/\bvolatility\b/gi, 'अस्थिरता'],
       [/\bportfolio\b/gi, 'पोर्टफोलियो'],
       [/\bdrawdown\b/gi, 'गिरावट (ड्रॉडाउन)'],
+      [/\bprobability\b/gi, 'संभावना'],
+      [/\bforecast\b/gi, 'पूर्वानुमान'],
       [/\bfavourable\b/gi, 'अनुकूल'],
       [/\bunfavourable\b/gi, 'प्रतिकूल'],
       [/\bmixed\b/gi, 'मिश्रित'],
@@ -724,6 +742,16 @@ export function runMockExplain(text: string, lang: SupportedLanguage): ExplainRe
       [/\bunverified\b/gi, 'असत्यापित'],
       [/\brisk\b/gi, 'जोखिम'],
       [/\bmarket\b/gi, 'बाजार'],
+      [/\bretail\b/gi, 'रिटेल'],
+      [/\btelecom\b/gi, 'टेलीकॉम'],
+      [/\benergy\b/gi, 'ऊर्जा'],
+      [/\bbanks?\b/gi, 'बैंक'],
+      [/\bquarter(?:ly)?\b/gi, 'तिमाही'],
+      [/\bYoY\b/gi, 'साल-दर-साल'],
+      [/\bstock\b/gi, 'शेयर'],
+      [/\bdividend\b/gi, 'लाभांश'],
+      [/\bdebt\b/gi, 'कर्ज'],
+      [/\bcash\b/gi, 'नकदी'],
     ];
     for (const [pat, repl] of hiDict) {
       body = body.replace(pat, repl);
@@ -734,11 +762,23 @@ export function runMockExplain(text: string, lang: SupportedLanguage): ExplainRe
       [/\bwith informational probability\b/gi, 'വിവരസാധ്യത'],
       [/\bWhat would change the verdict:/gi, 'തീരുമാനം മാറ്റാവുന്ന ഘടകങ്ങൾ:'],
       [/\bConsolidated revenue\b/gi, 'ഏകീകൃത വരുമാനം'],
+      [/\bNet debt-to-EBITDA\b/gi, 'അറ്റ കടം-EBITDA അനുപാതം'],
+      [/\boperating cash flows?\b/gi, 'പ്രവർത്തന പണമൊഴുക്ക്'],
+      [/\bsubscriber additions\b/gi, 'വരിക്കാരുടെ വർദ്ധനവ്'],
+      [/\bdeposit growth\b/gi, 'നിക്ഷേപ വളർച്ച'],
+      [/\bcredit expansion\b/gi, 'വായ്പാ വളർച്ച'],
+      [/\bPrompt injection\b/gi, 'പ്രോംപ്റ്റ് ഇൻജക്ഷൻ'],
+      [/\bquarantined\b/gi, 'ക്വാറന്റൈൻ ചെയ്തു'],
+      [/\bno changes were made\b/gi, 'മാറ്റങ്ങളൊന്നും വരുത്തിയില്ല'],
       [/\brevenue\b/gi, 'വരുമാനം'],
       [/\bprofit\b/gi, 'ലാഭം'],
+      [/\bmargins?\b/gi, 'മാർജിൻ'],
+      [/\bgrowth\b/gi, 'വളർച്ച'],
       [/\bvolatility\b/gi, 'ചാഞ്ചാട്ടം'],
       [/\bportfolio\b/gi, 'പോർട്ട്‌ഫോളിയോ'],
       [/\bdrawdown\b/gi, 'ഇടിവ്'],
+      [/\bprobability\b/gi, 'സാധ്യത'],
+      [/\bforecast\b/gi, 'പ്രവചനം'],
       [/\bfavourable\b/gi, 'അനുകൂലം'],
       [/\bunfavourable\b/gi, 'പ്രതികൂലം'],
       [/\bmixed\b/gi, 'മിശ്രിതം'],
@@ -746,10 +786,30 @@ export function runMockExplain(text: string, lang: SupportedLanguage): ExplainRe
       [/\bunverified\b/gi, 'സ്ഥിരീകരിക്കാത്തത്'],
       [/\brisk\b/gi, 'അപകടസാധ്യത'],
       [/\bmarket\b/gi, 'വിപണി'],
+      [/\bretail\b/gi, 'റീട്ടെയിൽ'],
+      [/\btelecom\b/gi, 'ടെലികോം'],
+      [/\benergy\b/gi, 'ഊർജ്ജം'],
+      [/\bbanks?\b/gi, 'ബാങ്ക്'],
+      [/\bquarter(?:ly)?\b/gi, 'പാദവാർഷിക'],
+      [/\bYoY\b/gi, 'വർഷം തോറും'],
+      [/\bstock\b/gi, 'ഓഹരി'],
+      [/\bdebt\b/gi, 'കടം'],
+      [/\bcash\b/gi, 'പണം'],
     ];
     for (const [pat, repl] of mlDict) {
       body = body.replace(pat, repl);
     }
+  }
+
+  if (options?.rawOnly) {
+    return {
+      original_text: text,
+      explained_text: body,
+      language: lang,
+      level: 'new',
+      preserved_numbers: numbers,
+      cached: true,
+    };
   }
 
   const prefix =

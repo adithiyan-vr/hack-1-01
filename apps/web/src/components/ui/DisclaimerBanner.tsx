@@ -1,6 +1,6 @@
 import React from 'react';
 import { ShieldAlert } from 'lucide-react';
-import { DISCLAIMER_TEXT } from '@/lib/constants';
+import { useT } from '@/lib/i18n';
 
 export interface DisclaimerBannerProps {
   extraNote?: string;
@@ -13,6 +13,7 @@ export const DisclaimerBanner: React.FC<DisclaimerBannerProps> = ({
   compact = false,
   className = '',
 }) => {
+  const { t } = useT();
   return (
     <div
       role="note"
@@ -23,7 +24,7 @@ export const DisclaimerBanner: React.FC<DisclaimerBannerProps> = ({
     >
       <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       <div className="min-w-0 leading-snug">
-        <span className="font-semibold">{DISCLAIMER_TEXT}</span>
+        <span className="font-semibold">{t('disclaimer.main')}</span>
         {extraNote && <span className="ml-1.5 opacity-90">{extraNote}</span>}
       </div>
     </div>

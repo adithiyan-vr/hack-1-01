@@ -26,6 +26,7 @@ import {
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatInr, formatSignedPct } from '@/lib/format';
+import { useT, useTranslatedMap } from '@/lib/i18n';
 import { getChartPalette } from '@/lib/tokens';
 import { RiskReplayResponse, RiskStressResponse, RiskSummaryResponse } from '@/types/api';
 
@@ -102,15 +103,22 @@ export const RiskCentrePage: React.FC = () => {
     }
   };
 
+  const { t } = useT();
+  const { tr } = useTranslatedMap([
+    replay?.summary,
+    ...(summary?.assumptions ?? []),
+    ...(stressResult?.assumptions ?? []),
+  ]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-            Deterministic Risk Analytics
+            {t('risk.eyebrow')}
           </p>
           <h1 className="mt-1 font-display text-3xl tracking-tight text-ink sm:text-4xl">
-            Risk Analysis Centre
+            {t('risk.title')}
           </h1>
           <p className="mt-1 text-xs text-muted">
             All drawdown, volatility, beta, and stress calculations run deterministically in code;
@@ -138,29 +146,29 @@ export const RiskCentrePage: React.FC = () => {
         summary && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <StatTile
-              label="Max Drawdown"
+              label={t('risk.maxDrawdown')}
               value={`${summary.max_drawdown_pct.toFixed(1)}%`}
               subtitle="Peak-to-trough 1Y window"
               deltaPct={summary.max_drawdown_pct}
               delta="Trailing 1Y"
             />
             <StatTile
-              label="Annualized Vol"
+              label={t('risk.annVol')}
               value={`${summary.annualized_vol_pct.toFixed(1)}%`}
               subtitle="Daily std × √252"
             />
             <StatTile
-              label="Portfolio Beta"
+              label={t('risk.beta')}
               value={summary.beta_vs_nifty.toFixed(2)}
               subtitle="Relative sensitivity vs ^NSEI"
             />
             <StatTile
-              label="HHI Concentration"
+              label={t('risk.hhi')}
               value={summary.hhi_concentration.toFixed(3)}
               subtitle="Sum of squared weights"
             />
             <StatTile
-              label="Diversification Score"
+              label={t('risk.divScore')}
               value={`${summary.diversification_score}/100`}
               badge={
                 <Badge
@@ -218,7 +226,7 @@ export const RiskCentrePage: React.FC = () => {
               className="inline-flex items-center justify-center gap-1.5 rounded-full bg-forest px-5 py-2 text-xs font-semibold text-white transition hover:bg-forest-hover disabled:opacity-60"
             >
               <Play className="h-3.5 w-3.5" aria-hidden />
-              <span>{stressLoading ? 'Simulating...' : 'Run Stress Test'}</span>
+              <span>{stressLoading ? 'Simulating...' : t('risk.runStress')}</span>
             </button>
           </form>
         </div>
@@ -309,7 +317,7 @@ export const RiskCentrePage: React.FC = () => {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <ChartCard
-            title={replay?.title || 'Feb–Mar 2020 Historical Replay'}
+            title={replay?.title || t('risk.replayTitle')}
             subtitle={replay ? `${replay.period} · Indexed to 100` : undefined}
             loading={loading}
             empty={!loading && (!replay || replay.series.length === 0)}
@@ -323,7 +331,7 @@ export const RiskCentrePage: React.FC = () => {
                 />
               )
             }
-            footer={replay?.summary}
+            footer={replay?.summary ? tr(replay.summary) : undefined}
           >
             {replay && (
               <ResponsiveContainer width="100%" height="100%">
@@ -404,7 +412,7 @@ export const RiskCentrePage: React.FC = () => {
                     </h4>
                     <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-muted">
                       {summary.assumptions.map((a, idx) => (
-                        <li key={idx}>{a}</li>
+                        <li key={idx}>{tr(a)}</li>
                       ))}
                     </ul>
                   </div>

@@ -38,6 +38,7 @@ import {
 import { useSseStream } from '@/hooks/useSseStream';
 import { api } from '@/lib/api';
 import { formatIndianNumber, formatInr, formatIstTime, formatSignedPct } from '@/lib/format';
+import { useT, useTranslatedMap } from '@/lib/i18n';
 import { getChartPalette } from '@/lib/tokens';
 import {
   HistoryResponse,
@@ -197,13 +198,23 @@ export const ResearchDeskPage: React.FC = () => {
     return new Set(activeReport.claims.filter((c) => c.status === 'unverified').map((c) => c.id));
   }, [activeReport]);
 
+  const { t } = useT();
+  const { tr } = useTranslatedMap([
+    ...news.map((n) => n.title),
+    ...(activeReport
+      ? Object.values(activeReport.sections)
+          .flat()
+          .map((b) => b.text)
+      : []),
+  ]);
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-            AI Research Desk
+            {t('research.eyebrow')}
           </p>
           <h1 className="mt-1 font-display text-3xl tracking-tight text-ink sm:text-4xl">
             {quote?.name || ticker} ({ticker})
@@ -238,7 +249,7 @@ export const ResearchDeskPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-full border border-pastel-rose-border bg-pastel-rose px-4 py-2 text-xs font-semibold text-pastel-rose-text"
             >
               <Square className="h-3.5 w-3.5" aria-hidden />
-              <span>Stop Research</span>
+              <span>{t('research.stopStream')}</span>
             </button>
           ) : (
             <button
@@ -247,7 +258,7 @@ export const ResearchDeskPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-full bg-forest px-4 py-2 text-xs font-semibold text-white transition hover:bg-forest-hover"
             >
               <Play className="h-3.5 w-3.5" aria-hidden />
-              <span>Generate Cited Report</span>
+              <span>{t('research.runStream')}</span>
             </button>
           )}
         </div>
@@ -470,7 +481,7 @@ export const ResearchDeskPage: React.FC = () => {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-6">
           <Card
-            title="Key Financial Statements"
+            title={t('research.statements')}
             subtitle="Filing-derived revenue, profit, margin, and leverage figures"
             action={
               <span className="text-xs text-muted">
@@ -513,7 +524,7 @@ export const ResearchDeskPage: React.FC = () => {
         </div>
 
         <div className="lg:col-span-6">
-          <Card title="Related Headlines" subtitle="Recent press and exchange disclosures">
+          <Card title={t('research.news')} subtitle="Recent press and exchange disclosures">
             {news.length === 0 ? (
               <EmptyState
                 title="No recent news found"
@@ -529,7 +540,7 @@ export const ResearchDeskPage: React.FC = () => {
                       rel="noreferrer"
                       className="group text-xs font-medium text-ink hover:text-forest sm:text-sm"
                     >
-                      <span>{item.title}</span>
+                      <span>{tr(item.title)}</span>
                       <ExternalLink className="ml-1 inline h-3 w-3 opacity-60" aria-hidden />
                     </a>
                     <div className="mt-1 flex items-center gap-2 text-[11px] text-muted">
@@ -573,7 +584,7 @@ export const ResearchDeskPage: React.FC = () => {
         />
       ) : (
         <Card
-          title={`Verified Research Report · ${activeReport.company_name}`}
+          title={`${t('research.reportTitle')} · ${activeReport.company_name}`}
           subtitle={`${activeReport.verified_claims} verified of ${activeReport.total_claims} extracted claims · Unverified claims excluded from report body`}
           action={
             <div className="flex flex-wrap items-center gap-2">
@@ -629,7 +640,7 @@ export const ResearchDeskPage: React.FC = () => {
                     <ul className="mt-2.5 space-y-2.5 text-xs leading-relaxed text-ink sm:text-sm">
                       {verifiedBullets.map((bullet, idx) => (
                         <li key={idx}>
-                          <span>{bullet.text}</span>{' '}
+                          <span>{tr(bullet.text)}</span>{' '}
                           <span className="inline-flex flex-wrap gap-1 align-middle">
                             {bullet.claim_ids
                               .filter((cid) => !unverifiedClaimIds.has(cid))

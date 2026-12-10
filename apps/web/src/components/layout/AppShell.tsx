@@ -21,34 +21,34 @@ import {
 import { api, setMockModeOverride, shouldUseMocks } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { APP_NAME, APP_TAGLINE, MARKET_HOLIDAY_NOTE } from '@/lib/constants';
-import { usePreferences } from '@/lib/preferences';
+import { useT } from '@/lib/i18n';
 import { CompanySearchItem, MarketStatusResponse } from '@/types/api';
 
 interface NavItem {
   to: string;
-  label: string;
-  shortLabel: string;
+  labelKey: string;
+  shortKey: string;
   Icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
   end?: boolean;
 }
 
 const PRIMARY_NAV: NavItem[] = [
-  { to: '/', label: 'Dashboard', shortLabel: 'Home', Icon: LayoutDashboard, end: true },
-  { to: '/research', label: 'Research Desk', shortLabel: 'Research', Icon: FileSearch },
-  { to: '/debate', label: 'Debate Room', shortLabel: 'Debate', Icon: MessageSquareText },
-  { to: '/shield', label: 'Shield & Shock Lab', shortLabel: 'Shield', Icon: ShieldCheck },
+  { to: '/', labelKey: 'nav.dashboard', shortKey: 'nav.short.dashboard', Icon: LayoutDashboard, end: true },
+  { to: '/research', labelKey: 'nav.research', shortKey: 'nav.short.research', Icon: FileSearch },
+  { to: '/debate', labelKey: 'nav.debate', shortKey: 'nav.short.debate', Icon: MessageSquareText },
+  { to: '/shield', labelKey: 'nav.shield', shortKey: 'nav.short.shield', Icon: ShieldCheck },
 ];
 
 const SECONDARY_NAV: NavItem[] = [
-  { to: '/forecasts', label: 'Forecast Centre', shortLabel: 'Forecasts', Icon: BarChart2 },
-  { to: '/evidence', label: 'Evidence Explorer', shortLabel: 'Evidence', Icon: FlaskConical },
-  { to: '/portfolio', label: 'Paper Portfolio', shortLabel: 'Portfolio', Icon: Briefcase },
-  { to: '/risk', label: 'Risk Centre', shortLabel: 'Risk', Icon: Activity },
+  { to: '/forecasts', labelKey: 'nav.forecasts', shortKey: 'nav.short.forecasts', Icon: BarChart2 },
+  { to: '/evidence', labelKey: 'nav.evidence', shortKey: 'nav.short.evidence', Icon: FlaskConical },
+  { to: '/portfolio', labelKey: 'nav.portfolio', shortKey: 'nav.short.portfolio', Icon: Briefcase },
+  { to: '/risk', labelKey: 'nav.risk', shortKey: 'nav.short.risk', Icon: Activity },
 ];
 
 export const AppShell: React.FC = () => {
   const { user, signOut } = useAuth();
-  const { language, setLanguage } = usePreferences();
+  const { t, language, setLanguage } = useT();
   const navigate = useNavigate();
   const mocksActive = shouldUseMocks();
 
@@ -162,7 +162,9 @@ export const AppShell: React.FC = () => {
           </NavLink>
 
           <nav aria-label="Primary navigation" className="space-y-1">
-            {allNav.map(({ to, label, Icon, end }) => (
+            {allNav.map(({ to, labelKey, Icon, end }) => {
+              const label = t(labelKey);
+              return (
               <NavLink
                 key={to}
                 to={to}
@@ -178,14 +180,15 @@ export const AppShell: React.FC = () => {
                 <Icon className="h-4 w-4 shrink-0" aria-hidden />
                 <span className="hidden truncate lg:inline">{label}</span>
               </NavLink>
-            ))}
+              );
+            })}
           </nav>
         </div>
 
         <div className="space-y-2 border-t border-white/15 p-3 lg:p-4">
           <NavLink
             to="/components"
-            title="UI Component Kit"
+            title={t('nav.uikit')}
             className={({ isActive }) =>
               `flex items-center justify-center gap-3 rounded-xl px-3 py-2 text-xs font-medium transition lg:justify-start ${isActive
                 ? 'bg-surface text-forest'
@@ -194,17 +197,17 @@ export const AppShell: React.FC = () => {
             }
           >
             <Palette className="h-4 w-4 shrink-0" aria-hidden />
-            <span className="hidden lg:inline">UI Kit & SSE Demo</span>
+            <span className="hidden lg:inline">{t('nav.uikit')}</span>
           </NavLink>
 
           <button
             type="button"
             onClick={handleSignOut}
-            title="Sign out"
+            title={t('nav.signOut')}
             className="flex w-full items-center justify-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-white/80 transition hover:bg-forest-hover hover:text-white lg:justify-start"
           >
             <LogOut className="h-4 w-4 shrink-0" aria-hidden />
-            <span className="hidden lg:inline">Sign out ({user?.displayName || 'Investor'})</span>
+            <span className="hidden lg:inline">{t('nav.signOut')} ({user?.displayName || 'Investor'})</span>
           </button>
         </div>
       </aside>
@@ -236,7 +239,7 @@ export const AppShell: React.FC = () => {
                 ) : (
                   <Clock className="h-3.5 w-3.5" aria-hidden />
                 )}
-                <span>{marketStatus?.open ? 'MARKET OPEN' : 'MARKET CLOSED'}</span>
+                <span>{marketStatus?.open ? t('market.open') : t('market.closed')}</span>
                 <span className="hidden text-[10px] font-normal opacity-80 xl:inline">
                   · {marketStatus?.session || '9:15–15:30 IST'}
                 </span>
@@ -269,7 +272,7 @@ export const AppShell: React.FC = () => {
                   : 'border-pastel-mint-border bg-pastel-mint text-pastel-mint-text'
                   }`}
               >
-                {mocksActive ? 'Mocks On' : 'Live API'}
+                {mocksActive ? t('mode.mocks') : t('mode.live')}
               </button>
             </div>
 
@@ -288,7 +291,7 @@ export const AppShell: React.FC = () => {
                   setSearchOpen(true);
                 }}
                 onKeyDown={handleSearchKeyDown}
-                placeholder='Search NIFTY 50, ticker, or alias (e.g. "A03", "HDFC")'
+                placeholder={t('search.placeholder')}
                 aria-label="Search companies by name, ticker, or alias"
                 className="w-full rounded-full border border-border bg-surface py-2 pl-9 pr-4 text-xs text-ink shadow-sm placeholder:text-muted focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15 sm:text-sm"
               />
@@ -349,7 +352,7 @@ export const AppShell: React.FC = () => {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-surface/95 backdrop-blur-sm md:hidden"
       >
-        {PRIMARY_NAV.map(({ to, shortLabel, Icon, end }) => (
+        {PRIMARY_NAV.map(({ to, shortKey, Icon, end }) => (
           <NavLink
             key={to}
             to={to}
@@ -361,7 +364,7 @@ export const AppShell: React.FC = () => {
             }
           >
             <Icon className="h-4 w-4 shrink-0" aria-hidden />
-            <span className="truncate">{shortLabel}</span>
+            <span className="truncate">{t(shortKey)}</span>
           </NavLink>
         ))}
 
@@ -384,7 +387,7 @@ export const AppShell: React.FC = () => {
       {mobileMenuOpen && (
         <div className="fixed inset-x-0 bottom-14 z-30 border-t border-border-strong bg-surface p-4 shadow-elevated md:hidden">
           <div className="grid grid-cols-2 gap-2">
-            {SECONDARY_NAV.map(({ to, label, Icon }) => (
+            {SECONDARY_NAV.map(({ to, labelKey, Icon }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -397,7 +400,7 @@ export const AppShell: React.FC = () => {
                 }
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                <span className="truncate">{label}</span>
+                <span className="truncate">{t(labelKey)}</span>
               </NavLink>
             ))}
             <NavLink
@@ -406,7 +409,7 @@ export const AppShell: React.FC = () => {
               className="flex items-center gap-2 rounded-xl border border-border bg-surface-soft px-3 py-2.5 text-xs font-medium text-ink"
             >
               <Palette className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="truncate">UI Kit Demo</span>
+              <span className="truncate">{t('nav.uikit')}</span>
             </NavLink>
             <button
               type="button"
@@ -414,7 +417,7 @@ export const AppShell: React.FC = () => {
               className="flex items-center gap-2 rounded-xl border border-pastel-rose-border bg-pastel-rose/50 px-3 py-2.5 text-xs font-medium text-pastel-rose-text"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="truncate">Sign out</span>
+              <span className="truncate">{t('nav.signOut')}</span>
             </button>
           </div>
         </div>

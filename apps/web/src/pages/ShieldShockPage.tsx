@@ -24,6 +24,7 @@ import {
 import { useSseStream } from '@/hooks/useSseStream';
 import { api } from '@/lib/api';
 import { formatIstTime } from '@/lib/format';
+import { useT, useTranslatedMap } from '@/lib/i18n';
 import {
   ShieldAnalysisResponse,
   ShieldFlaggedItem,
@@ -222,15 +223,27 @@ export const ShieldShockPage: React.FC = () => {
     [shockEvents]
   );
 
+  const { t } = useT();
+  const translatedTexts = useMemo(
+    () => [
+      shockBlocked?.reason,
+      ...(shockDiff?.changes.map((c) => c.why) ?? []),
+      shieldResult?.summary,
+      ...flaggedItems.map((item) => item.reason),
+    ],
+    [shockBlocked, shockDiff, shieldResult, flaggedItems]
+  );
+  const { tr } = useTranslatedMap(translatedTexts);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-            Adversarial Defense & Macro Stress
+            {t('shield.eyebrow')}
           </p>
           <h1 className="mt-1 font-display text-3xl tracking-tight text-ink sm:text-4xl">
-            Shield & Market Shock Lab
+            {t('shield.title')}
           </h1>
           <p className="mt-1 text-xs text-muted">
             Verify rumours across trusted domains, quarantine prompt injections, and inspect
@@ -247,7 +260,7 @@ export const ShieldShockPage: React.FC = () => {
             }`}
           >
             <Zap className="h-3.5 w-3.5" aria-hidden />
-            <span>Market Shock Lab</span>
+            <span>{t('shield.tabShock')}</span>
           </button>
           <button
             type="button"
@@ -257,7 +270,7 @@ export const ShieldShockPage: React.FC = () => {
             }`}
           >
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-            <span>Shield Scanner</span>
+            <span>{t('shield.tabShield')}</span>
           </button>
         </div>
       </div>
@@ -322,7 +335,7 @@ export const ShieldShockPage: React.FC = () => {
                     className="inline-flex items-center gap-1.5 rounded-full bg-forest px-4 py-2 text-xs font-semibold text-white transition hover:bg-forest-hover"
                   >
                     <Zap className="h-3.5 w-3.5" aria-hidden />
-                    <span>Run Shock Simulation</span>
+                    <span>{t('shield.runShock')}</span>
                   </button>
                 )}
                 <span className="text-xs text-muted">
@@ -461,7 +474,7 @@ export const ShieldShockPage: React.FC = () => {
                             <div className="text-xs font-semibold text-ink sm:text-sm">
                               {chg.item}
                             </div>
-                            <p className="mt-0.5 text-xs text-muted">{chg.why}</p>
+                            <p className="mt-0.5 text-xs text-muted">{tr(chg.why)}</p>
                           </div>
                           <div className="flex shrink-0 items-center gap-2 font-mono text-xs font-semibold">
                             <span className="rounded bg-surface px-2 py-1 text-muted">
@@ -561,7 +574,7 @@ export const ShieldShockPage: React.FC = () => {
           {shieldResult && (
             <Card
               title="Shield Inspection Result"
-              subtitle={shieldResult.summary}
+              subtitle={tr(shieldResult.summary)}
               action={
                 <Badge
                   variant={
@@ -644,7 +657,7 @@ export const ShieldShockPage: React.FC = () => {
         <ErrorState message={flaggedError} onRetry={() => void loadFlagged()} />
       ) : (
         <Card
-          title="Shield Quarantine Log"
+          title={t('shield.quarantine')}
           subtitle="Flagged prompt injections, unverified claims, and hype bursts blocked from reports"
         >
           {flaggedItems.length === 0 ? (
@@ -669,7 +682,7 @@ export const ShieldShockPage: React.FC = () => {
                   <p className="mt-1.5 font-mono text-[11px] text-pastel-rose-text">
                     {item.removed_text}
                   </p>
-                  <p className="mt-1 text-muted">{item.reason}</p>
+                  <p className="mt-1 text-muted">{tr(item.reason)}</p>
                 </div>
               ))}
             </div>

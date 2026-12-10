@@ -26,6 +26,7 @@ import {
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatIstTime } from '@/lib/format';
+import { useT, useTranslatedMap } from '@/lib/i18n';
 import { getChartPalette } from '@/lib/tokens';
 import { Forecast, ForecastMetricsResponse } from '@/types/api';
 
@@ -90,15 +91,18 @@ export const ForecastCentrePage: React.FC = () => {
     }));
   }, [metrics]);
 
+  const { t } = useT();
+  const { tr } = useTranslatedMap(forecasts.map((f) => f.adjustment_reason));
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-            20-Trading-Day Outperformance Probabilities
+            {t('forecast.eyebrow')}
           </p>
           <h1 className="mt-1 font-display text-3xl tracking-tight text-ink sm:text-4xl">
-            AI Forecast Centre
+            {t('forecast.title')}
           </h1>
           <p className="mt-1 text-xs text-muted">
             Model-estimated probability a stock beats NIFTY 50 over 20 trading days (quant baseline
@@ -138,7 +142,7 @@ export const ForecastCentrePage: React.FC = () => {
             className="inline-flex items-center gap-1.5 rounded-full bg-forest px-4 py-2 text-xs font-semibold text-white transition hover:bg-forest-hover disabled:opacity-60"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden />
-            <span>{generating ? 'Computing...' : 'Generate Model Forecast'}</span>
+            <span>{generating ? 'Computing...' : t('forecast.generate')}</span>
           </button>
         </form>
       </Card>
@@ -157,7 +161,7 @@ export const ForecastCentrePage: React.FC = () => {
         metrics && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatTile
-              label="Model Brier Score"
+              label={t('forecast.brier')}
               value={metrics.brier.toFixed(3)}
               delta={
                 brierDelta !== null
@@ -318,7 +322,7 @@ export const ForecastCentrePage: React.FC = () => {
                           {fc.llm_adjustment_pp >= 0 ? '+' : ''}
                           {fc.llm_adjustment_pp} pp)
                         </div>
-                        <p className="mt-0.5 text-[11px]">{fc.adjustment_reason}</p>
+                        <p className="mt-0.5 text-[11px]">{tr(fc.adjustment_reason)}</p>
                       </td>
                       <td className="py-3 pr-3 capitalize text-ink">{fc.confidence}</td>
                       <td className="py-3 pr-3 tabular-nums text-muted">

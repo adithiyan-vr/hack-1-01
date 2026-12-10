@@ -38,7 +38,7 @@ def test_guardrail_rewrite_once_succeeds_with_clean_llm_output():
         )
 
     client = OpenAIClient(
-        settings=Settings(openai_api_key_1="mock-openai-k1", openai_model_fast="gpt-4o-mini"),
+        settings=Settings(_env_file=None, openai_api_key_1="mock-openai-k1", openai_model_fast="gpt-4o-mini"),
         transport=httpx.MockTransport(handler),
     )
 
@@ -72,7 +72,7 @@ def test_guardrail_falls_back_to_safe_template_when_rewrite_still_violates_or_no
         )
 
     client = OpenAIClient(
-        settings=Settings(openai_api_key_1="mock-openai-k1"),
+        settings=Settings(_env_file=None, openai_api_key_1="mock-openai-k1"),
         transport=httpx.MockTransport(bad_rewrite_handler),
     )
     outcome_bad = enforce_guardrails("You should buy this guaranteed winner!", llm_client=client)

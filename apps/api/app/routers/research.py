@@ -16,6 +16,7 @@ from app.agents.schemas import (
 )
 from app.agents.store import research_store
 from app.auth.jwt import AuthenticatedUser, current_user
+from app.config.settings import Settings, get_settings
 from app.errors import AppError
 from app.market.nifty50 import normalize_ticker
 
@@ -33,6 +34,7 @@ async def start_research(
     ticker: str,
     request: Request,
     user: AuthenticatedUser = Depends(current_user),
+    settings: Settings = Depends(get_settings),
 ) -> StreamingResponse:
     """Run Research + Shield + Citation Verifier + Boss report writer and stream SSE events."""
     request_id = getattr(request.state, "request_id", None)
@@ -43,7 +45,7 @@ async def start_research(
 
     def _worker() -> None:
         try:
-            boss = BossAgent()
+            boss = BossAgent(settings=settings)
             boss.run_research(
                 ticker,
                 user_id=user.id,

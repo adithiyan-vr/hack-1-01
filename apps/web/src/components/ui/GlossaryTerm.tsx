@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookOpen, X } from 'lucide-react';
-import { usePreferences } from '@/lib/preferences';
+import { useOptionalPreferences } from '@/lib/preferences';
 
 export interface GlossaryTermProps {
   term: string;
@@ -8,25 +8,32 @@ export interface GlossaryTermProps {
 }
 
 export const GlossaryTerm: React.FC<GlossaryTermProps> = ({ term, label }) => {
-  const { language, getCachedGlossary } = usePreferences();
+  const { language, getCachedGlossary } = useOptionalPreferences();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [definition, setDefinition] = useState<string | null>(null);
 
-  const handleToggle = async () => {
-    const nextOpen = !open;
-    setOpen(nextOpen);
-    if (!nextOpen) return;
-
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
     setLoading(true);
-    try {
-      const entry = await getCachedGlossary(term);
-      setDefinition(entry.definition);
-    } catch {
-      setDefinition(`${term}: financial definition temporarily unavailable.`);
-    } finally {
-      setLoading(false);
-    }
+    getCachedGlossary(term)
+      .then((entry) => {
+        if (active) setDefinition(entry.definition);
+      })
+      .catch(() => {
+        if (active) setDefinition(`${term}: financial definition temporarily unavailable.`);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [getCachedGlossary, language, open, term]);
+
+  const handleToggle = () => {
+    setOpen((prev) => !prev);
   };
 
   return (

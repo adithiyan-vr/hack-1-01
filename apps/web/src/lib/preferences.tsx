@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { GlossaryEntry, SupportedLanguage } from '@/types/api';
 
@@ -28,6 +28,12 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode }> = ({ c
   });
 
   const glossaryCacheRef = useRef<Map<string, GlossaryEntry>>(new Map());
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = language;
+    }
+  }, [language]);
 
   const setLanguage = useCallback((lang: SupportedLanguage) => {
     setLanguageState(lang);
@@ -76,4 +82,16 @@ export function usePreferences(): PreferencesContextValue {
     throw new Error('usePreferences must be used within a PreferencesProvider');
   }
   return ctx;
+}
+
+export function useOptionalPreferences(): PreferencesContextValue {
+  const ctx = useContext(PreferencesContext);
+  if (ctx) return ctx;
+  return {
+    language: 'en',
+    setLanguage: () => {},
+    explainLikeNew: false,
+    setExplainLikeNew: () => {},
+    getCachedGlossary: (term: string) => api.getGlossaryTerm(term, 'en'),
+  };
 }

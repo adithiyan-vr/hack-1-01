@@ -224,6 +224,11 @@ def _keyword_tokens(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]{3,}", text.lower()) if w not in stop}
 
 
+def _extract_claim_numbers(text: str) -> set[str]:
+    raw_nums = re.findall(r"\d+(?:,\d+)*(?:\.\d+)?", text or "")
+    return {n.replace(",", "") for n in raw_nums}
+
+
 def _assess_claim_against_sources(
     claim_text: str,
     hits: List[Dict[str, str]],
@@ -231,6 +236,11 @@ def _assess_claim_against_sources(
     source_url: str = "",
 ) -> ShieldClaimAssessment:
     claim_tokens = _keyword_tokens(claim_text)
+    claim_nums = _extract_claim_numbers(claim_text)
+    low_claim = claim_text.lower()
+    # Require explicit entity match for anonymised/placeholder labels like "company x"
+    entity_phrase = "company x" if "company x" in low_claim else ""
+
     corroborated: List[ShieldSourceItem] = []
     contradicted = False
     max_weight = 0
@@ -242,20 +252,22 @@ def _assess_claim_against_sources(
 
     for h in hits:
         combined = f"{h.get('title', '')} {h.get('content', '')}"
+        low = combined.lower()
+        if entity_phrase and entity_phrase not in low:
+            continue
         hit_tokens = _keyword_tokens(combined)
         shared = claim_tokens & hit_tokens
         overlap = len(shared) / max(1, len(claim_tokens))
         if is_short_or_allegation:
-            if overlap < 0.45:
+            if overlap < 0.55:
                 continue
-            if claim_numbers:
-                hit_numbers = set(re.findall(r"\b\d+(?:\.\d+)?\b", combined.replace(",", "")))
-                if not (claim_numbers & hit_numbers):
+            if claim_nums:
+                hit_nums = _extract_claim_numbers(combined)
+                if not (claim_nums & hit_nums):
                     continue
         else:
-            if overlap < 0.22 or len(shared) < 4:
+            if overlap < 0.25 or len(shared) < 4:
                 continue
-        low = combined.lower()
         if any(neg in low for neg in ("fake", "false", "hoax", "clarifies no", "denies", "baseless", "rumour")):
             contradicted = True
         dom = domain_from_url(h["url"])

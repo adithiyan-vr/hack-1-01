@@ -100,6 +100,7 @@ def test_openai_client_failover_repair_retry_and_cache():
 
     transport = httpx.MockTransport(handler)
     settings = Settings(
+        _env_file=None,
         openai_api_key_1="mock-openai-k1",
         openai_api_key_2="mock-openai-k2",
         openai_model_fast="gpt-4o-mini",

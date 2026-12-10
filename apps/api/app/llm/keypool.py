@@ -35,20 +35,39 @@ class KeyStatusError(Exception):
         self.status_code = status_code
 
 
+def _clean_key(raw: str) -> str:
+    val = (raw or "").strip()
+    for ch in ('"', "'", "\u201c", "\u201d", "\u2018", "\u2019", "`"):
+        val = val.replace(ch, "")
+    return val.strip()
+
+
 def load_provider_keys(provider: str, explicit_keys: Optional[List[str]] = None) -> List[str]:
-    """Load keys from explicit list or `<PROVIDER>_API_KEY_1..3` environment variables."""
+    """Load keys from explicit list, environment variables, or cached Settings."""
     if explicit_keys is not None:
-        return [k.strip() for k in explicit_keys if k and k.strip()]
+        return [c for k in explicit_keys if (c := _clean_key(k))]
     prefix = provider.strip().upper()
     keys: List[str] = []
     for idx in range(1, 4):
-        val = os.getenv(f"{prefix}_API_KEY_{idx}", "").strip()
+        val = _clean_key(os.getenv(f"{prefix}_API_KEY_{idx}", ""))
         if val:
             keys.append(val)
     if not keys:
-        single = os.getenv(f"{prefix}_API_KEY", "").strip()
+        single = _clean_key(os.getenv(f"{prefix}_API_KEY", ""))
         if single:
             keys.append(single)
+    if not keys:
+        try:
+            from app.config.settings import get_settings
+
+            cfg = get_settings()
+            for idx in range(1, 4):
+                attr = f"{prefix.lower()}_api_key_{idx}"
+                val = _clean_key(str(getattr(cfg, attr, "") or ""))
+                if val:
+                    keys.append(val)
+        except Exception:
+            pass
     return keys
 
 

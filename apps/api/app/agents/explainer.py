@@ -84,6 +84,12 @@ class ExplainResponse(BaseModel):
     cached: bool = False
 
 
+class ExplainBatchResponse(BaseModel):
+    language: SupportedLanguage
+    translations: List[str]
+    cached_count: int = 0
+
+
 class GlossaryEntry(BaseModel):
     term: str
     lang: SupportedLanguage
@@ -94,10 +100,15 @@ def _extract_number_strings(text: str) -> List[str]:
     return _NUMBER_TOKEN_RE.findall(text or "")
 
 
+def _normalize_for_num_check(text: str) -> str:
+    # Normalize hyphenated numbers like "20-day" or "1-year" so translated "20 दिन" matches consistently
+    return re.sub(r"(?<=\d)-(?=[A-Za-z])", " ", text or "")
+
+
 def numbers_preserved(original: str, candidate: str) -> bool:
     """Verify every number in original appears in candidate and no extra numeric metrics were invented."""
-    orig_nums = extract_numbers(original)
-    cand_nums = extract_numbers(candidate)
+    orig_nums = extract_numbers(_normalize_for_num_check(original))
+    cand_nums = extract_numbers(_normalize_for_num_check(candidate))
     if not orig_nums:
         return len(cand_nums) == 0
 
@@ -300,6 +311,63 @@ class ExplainerAgent:
             level="new",
             preserved_numbers=preserved,
             cached=False,
+        )
+
+    def explain_batch(
+        self,
+        *,
+        texts: List[str],
+        language: SupportedLanguage = "en",
+        user_id: Optional[str] = None,
+        request_id: Optional[str] = None,
+    ) -> ExplainBatchResponse:
+        """Translate a batch of UI/report/news strings into en/hi/ml with caching & number preservation."""
+        if language == "en":
+            return ExplainBatchResponse(language=language, translations=list(texts), cached_count=len(texts))
+
+        results: List[Optional[str]] = [None] * len(texts)
+        missing_indices: List[int] = []
+        cached_count = 0
+
+        for idx, raw in enumerate(texts):
+            cleaned = (raw or "").strip()
+            if not cleaned:
+                results[idx] = raw
+                continue
+            c_key = f"tr_batch:{language}:{hash(cleaned)}"
+            hit = app_cache.get(c_key)
+            if isinstance(hit, str):
+                results[idx] = hit
+                cached_count += 1
+            else:
+                missing_indices.append(idx)
+
+        if missing_indices:
+            # Join missing items with a clear line separator so one web translate call handles the batch
+            for chunk_start in range(0, len(missing_indices), 10):
+                chunk_idxs = missing_indices[chunk_start : chunk_start + 10]
+                joined = "\n".join((texts[i] or "").replace("\n", " ").strip() for i in chunk_idxs)
+                web_out = _translate_via_web(joined, language)
+                split_lines = web_out.splitlines() if web_out else []
+                for pos, orig_idx in enumerate(chunk_idxs):
+                    orig_txt = (texts[orig_idx] or "").strip()
+                    cand = split_lines[pos].strip() if pos < len(split_lines) else ""
+                    if cand and numbers_preserved(orig_txt, cand):
+                        final = cand
+                    else:
+                        final = self.explain(
+                            text=orig_txt,
+                            language=language,
+                            user_id=user_id,
+                            request_id=request_id,
+                        ).explained_text
+                    results[orig_idx] = final
+                    app_cache.set(f"tr_batch:{language}:{hash(orig_txt)}", final, ttl_seconds=3600.0)
+
+        return ExplainBatchResponse(
+            language=language,
+            translations=[r if r is not None else t for r, t in zip(results, texts)],
+            cached_count=cached_count,
         )
 
     def get_glossary(

@@ -25,6 +25,7 @@ import {
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatInr, formatIstTime, formatSignedPct } from '@/lib/format';
+import { useT, useTranslatedMap } from '@/lib/i18n';
 import { getChartPalette } from '@/lib/tokens';
 import companiesMock from '@/mocks/companies.json';
 import {
@@ -138,6 +139,12 @@ export const PortfolioPage: React.FC = () => {
       ? Number(((portfolio.cash / portfolio.total_value) * 100).toFixed(1))
       : 0;
 
+  const { t } = useT();
+  const { tr } = useTranslatedMap([
+    aiProposal?.summary,
+    ...(aiProposal?.proposed_trades.map((pt) => pt.reason) ?? []),
+  ]);
+
   return (
     <div className="space-y-6">
       {/* Limit-Violation / Trade Toast */}
@@ -173,10 +180,10 @@ export const PortfolioPage: React.FC = () => {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-            Simulated Paper Portfolio
+            {t('portfolio.eyebrow')}
           </p>
           <h1 className="mt-1 font-display text-3xl tracking-tight text-ink sm:text-4xl">
-            Smart Paper Portfolio
+            {t('portfolio.title')}
           </h1>
           <p className="mt-1 text-xs text-muted">
             Starts with ₹1,00,000 virtual cash. Server-side limits enforce diversification and cash
@@ -191,7 +198,7 @@ export const PortfolioPage: React.FC = () => {
           className="inline-flex items-center gap-1.5 self-start rounded-full bg-forest px-4 py-2 text-xs font-semibold text-white transition hover:bg-forest-hover disabled:opacity-60 sm:self-auto"
         >
           <Sparkles className="h-3.5 w-3.5" aria-hidden />
-          <span>{aiLoading ? 'Building Proposal...' : 'Build for Me (AI Proposal)'}</span>
+          <span>{aiLoading ? 'Building Proposal...' : t('portfolio.aiBuild')}</span>
         </button>
       </div>
 
@@ -260,7 +267,7 @@ export const PortfolioPage: React.FC = () => {
         <Card
           tone="mint"
           title="AI Portfolio Builder Proposal (Not Executed)"
-          subtitle={aiProposal.summary}
+          subtitle={tr(aiProposal.summary)}
           action={
             <Badge
               variant={aiProposal.within_limits ? 'verified' : 'flagged'}
@@ -269,28 +276,28 @@ export const PortfolioPage: React.FC = () => {
           }
         >
           <div className="space-y-2.5">
-            {aiProposal.proposed_trades.map((tr) => (
+            {aiProposal.proposed_trades.map((trade) => (
               <div
-                key={tr.ticker}
+                key={trade.ticker}
                 className="flex flex-col justify-between gap-3 rounded-xl border border-pastel-mint-border bg-surface p-3 sm:flex-row sm:items-center"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 text-xs font-semibold text-ink sm:text-sm">
-                    <span className="uppercase text-forest">{tr.side}</span>
+                    <span className="uppercase text-forest">{trade.side}</span>
                     <span>
-                      {tr.quantity} × {tr.name} ({tr.ticker})
+                      {trade.quantity} × {trade.name} ({trade.ticker})
                     </span>
                   </div>
-                  <p className="mt-0.5 text-xs text-muted">{tr.reason}</p>
+                  <p className="mt-0.5 text-xs text-muted">{tr(trade.reason)}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <span className="text-xs font-semibold tabular-nums text-ink">
-                    Est. {formatInr(tr.estimated_value)}
+                    Est. {formatInr(trade.estimated_value)}
                   </span>
                   <button
                     type="button"
                     disabled={submitting}
-                    onClick={() => void submitTrade(tr.ticker, tr.side, tr.quantity)}
+                    onClick={() => void submitTrade(trade.ticker, trade.side, trade.quantity)}
                     className="inline-flex items-center gap-1 rounded-full bg-forest px-3 py-1.5 text-xs font-semibold text-white hover:bg-forest-hover disabled:opacity-60"
                   >
                     <PlusCircle className="h-3.5 w-3.5" aria-hidden />
