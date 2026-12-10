@@ -59,7 +59,27 @@ def log_ai_activity(
     cache_hit: bool = False,
     status: str = "ok",
 ) -> None:
-    """Persist metadata-only AI activity row to Supabase when configured (no secrets)."""
+    """Persist metadata-only AI activity row to ops activity ring buffer + Supabase (no secrets)."""
+    try:
+        from app.ops.activity import record_activity
+
+        record_activity(
+            user_id=user_id,
+            request_id=request_id,
+            agent=agent,
+            action=action,
+            model=model,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            latency_ms=latency_ms,
+            cache_hit=cache_hit,
+            status=status,  # type: ignore[arg-type]
+            summary=summary,
+        )
+        return
+    except Exception as exc:
+        logger.debug("record_activity fallback skipped: %s", exc)
+
     client = get_supabase_client()
     if client is None:
         return

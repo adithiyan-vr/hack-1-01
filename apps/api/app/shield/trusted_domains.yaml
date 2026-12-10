@@ -1,0 +1,45 @@
+regulatory_official:
+  - domain: "rbi.org.in"
+    name: "Reserve Bank of India"
+    weight: 95
+  - domain: "nseindia.com"
+    name: "NSE India"
+    weight: 95
+  - domain: "bseindia.com"
+    name: "BSE India"
+    weight: 95
+  - domain: "sebi.gov.in"
+    name: "SEBI"
+    weight: 95
+  - domain: "pib.gov.in"
+    name: "Press Information Bureau"
+    weight: 92
+
+major_business_press:
+  - domain: "livemint.com"
+    name: "Mint"
+    weight: 82
+  - domain: "economictimes.indiatimes.com"
+    name: "Economic Times"
+    weight: 82
+  - domain: "business-standard.com"
+    name: "Business Standard"
+    weight: 82
+  - domain: "moneycontrol.com"
+    name: "Moneycontrol"
+    weight: 80
+  - domain: "financialexpress.com"
+    name: "Financial Express"
+    weight: 80
+  - domain: "cnbctv18.com"
+    name: "CNBC-TV18"
+    weight: 80
+  - domain: "thehindubusinessline.com"
+    name: "BusinessLine"
+    weight: 80
+  - domain: "reuters.com"
+    name: "Reuters"
+    weight: 88
+  - domain: "bloomberg.com"
+    name: "Bloomberg"
+    weight: 88
