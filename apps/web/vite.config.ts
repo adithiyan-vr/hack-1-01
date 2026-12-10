@@ -10,18 +10,21 @@ export default defineConfig({
     },
   },
   build: {
+    chunkSizeWarningLimit: 700,
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('recharts') || id.includes('d3-')) {
-              return 'vendor-charts';
-            }
-            if (id.includes('@supabase')) {
+          const normalized = id.replace(/\\/g, '/');
+          if (normalized.includes('node_modules')) {
+            if (normalized.includes('/@supabase/')) {
               return 'vendor-supabase';
             }
-            if (id.includes('react-router') || id.includes('react-dom') || id.includes('/react/')) {
-              return 'vendor-react';
+            if (
+              normalized.includes('/recharts/') ||
+              normalized.includes('/d3-') ||
+              normalized.includes('/victory-vendor/')
+            ) {
+              return 'vendor-charts';
             }
             return 'vendor';
           }

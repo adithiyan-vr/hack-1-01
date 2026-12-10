@@ -18,15 +18,16 @@ def test_health_endpoints():
 
 
 def test_cors_allow_list():
-    resp = client.options(
-        "/api/v1/market/status",
-        headers={
-            "Origin": "http://localhost:5173",
-            "Access-Control-Request-Method": "GET",
-        },
-    )
-    assert resp.status_code == 200
-    assert resp.headers.get("access-control-allow-origin") == "http://localhost:5173"
+    for origin in ("http://localhost:5173", "https://signaldesk-proto.netlify.app"):
+        resp = client.options(
+            "/api/v1/market/status",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert resp.status_code == 200
+        assert resp.headers.get("access-control-allow-origin") == origin
 
 
 def test_standard_error_envelope_on_validation_error():

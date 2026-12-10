@@ -10,7 +10,7 @@ services:
       - key: APP_ENV
         value: production
       - key: ALLOWED_ORIGINS
-        sync: false
+        value: https://signaldesk-proto.netlify.app,http://localhost:5173,http://127.0.0.1:5173
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_ANON_KEY

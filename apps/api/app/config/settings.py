@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     app_name: str = "SignalDesk"
     app_version: str = "0.1.0"
     app_env: str = "development"
-    allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173,https://signaldesk-proto.netlify.app"
     cron_secret: str = ""
 
     # Supabase
@@ -57,7 +57,11 @@ class Settings(BaseSettings):
     @property
     def cors_origins(self) -> List[str]:
         origins = [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
-        return origins or ["http://localhost:5173", "http://127.0.0.1:5173"]
+        return origins or [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "https://signaldesk-proto.netlify.app",
+        ]
 
     @property
     def tavily_keys(self) -> List[str]:
