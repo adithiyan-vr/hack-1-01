@@ -64,12 +64,73 @@
       }
     },
     {
+      "event": "message",
+      "data": {
+        "agent": "neutral",
+        "round": 1,
+        "text": "Asset quality remains stable with Gross NPA at 1.33%, keeping credit-cost volatility contained [clm-3].",
+        "claims": [
+          {
+            "id": "clm-3",
+            "type": "fact",
+            "text": "Gross NPA ratio stood at 1.33% in quarterly banking filings.",
+            "evidence_ids": ["ev-2"],
+            "status": "verified",
+            "formula": null,
+            "supports": []
+          }
+        ],
+        "verified_ratio": 1.0
+      }
+    },
+    { "event": "round", "data": { "n": 2 } },
+    {
+      "event": "message",
+      "data": {
+        "agent": "bull",
+        "round": 2,
+        "text": "Addressing Bear's clm-2: retail branch expansion supports gradual CASA mix recovery over FY27 [clm-4].",
+        "claims": [
+          {
+            "id": "clm-4",
+            "type": "inference",
+            "text": "Retail branch expansion supports gradual CASA mix recovery.",
+            "evidence_ids": [],
+            "status": "verified",
+            "formula": null,
+            "supports": ["clm-1"]
+          }
+        ],
+        "verified_ratio": 1.0
+      }
+    },
+    {
+      "event": "message",
+      "data": {
+        "agent": "bear",
+        "round": 2,
+        "text": "Rebutting Bull's clm-1: systemic liquidity tightness forces banks to compete on retail term deposit pricing [clm-5].",
+        "claims": [
+          {
+            "id": "clm-5",
+            "type": "fact",
+            "text": "RBI liquidity commentary noted calibrated VRRR operations and elevated deposit competition.",
+            "evidence_ids": ["ev-1"],
+            "status": "verified",
+            "formula": null,
+            "supports": []
+          }
+        ],
+        "verified_ratio": 1.0
+      }
+    },
+    {
       "event": "verdict",
       "data": {
         "stance": "mixed",
         "probability": 0.56,
-        "for": ["clm-1"],
-        "against": ["clm-2"],
+        "for": ["clm-1", "clm-3"],
+        "against": ["clm-2", "clm-5"],
         "change_my_mind": ["Sustained CASA ratio rebound above 38%", "Sharp NIM compression below 3.3%"]
       }
     },

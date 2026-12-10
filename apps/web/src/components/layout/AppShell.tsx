@@ -18,9 +18,10 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { api, IS_MOCK_MODE } from '@/lib/api';
+import { api, setMockModeOverride, shouldUseMocks } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { APP_NAME, APP_TAGLINE, MARKET_HOLIDAY_NOTE } from '@/lib/constants';
+import { usePreferences } from '@/lib/preferences';
 import { CompanySearchItem, MarketStatusResponse } from '@/types/api';
 
 interface NavItem {
@@ -47,7 +48,9 @@ const SECONDARY_NAV: NavItem[] = [
 
 export const AppShell: React.FC = () => {
   const { user, signOut } = useAuth();
+  const { language, setLanguage } = usePreferences();
   const navigate = useNavigate();
+  const mocksActive = shouldUseMocks();
 
   const [marketStatus, setMarketStatus] = useState<MarketStatusResponse | null>(null);
   const [query, setQuery] = useState('');
@@ -242,11 +245,33 @@ export const AppShell: React.FC = () => {
                 </span>
               </div>
 
-              {IS_MOCK_MODE && (
-                <span className="hidden rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-muted sm:inline-flex">
-                  Mocks On
-                </span>
-              )}
+              <div className="inline-flex rounded-full border border-border bg-surface p-0.5">
+                {(['en', 'hi', 'ml'] as const).map((lang) => (
+                  <button
+                    key={lang}
+                    type="button"
+                    onClick={() => setLanguage(lang)}
+                    aria-label={`Set language ${lang}`}
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase transition ${
+                      language === lang ? 'bg-forest text-white' : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {lang}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMockModeOverride(!mocksActive);
+                  window.location.reload();
+                }}
+                title="Toggle between Mock Fixtures and Live Backend API"
+                className="hidden rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-muted transition hover:text-ink sm:inline-flex"
+              >
+                {mocksActive ? 'Mocks On' : 'Live API'}
+              </button>
             </div>
 
             {/* Global Search (name, ticker, or alias like A03 / Company A17) */}

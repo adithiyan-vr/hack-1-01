@@ -6,5 +6,7 @@ export * from './CitationChip';
 export * from './DisclaimerBanner';
 export * from './EmptyState';
 export * from './ErrorState';
+export * from './ExplainerPanel';
+export * from './GlossaryTerm';
 export * from './Skeleton';
 export * from './StatTile';

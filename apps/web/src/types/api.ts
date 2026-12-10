@@ -40,6 +40,8 @@ export class ApiError extends Error {
   }
 }
 
+export type SupportedLanguage = 'en' | 'hi' | 'ml';
+
 export interface DataFreshnessMeta {
   source: string;
   as_of: string;
@@ -190,6 +192,13 @@ export interface ResearchReportSections {
   risks: ReportBullet[];
 }
 
+export interface FinancialStatementRow {
+  metric: string;
+  latest: string;
+  prior: string;
+  yoy_change: string;
+}
+
 export interface ResearchReportResponse {
   id: string;
   ticker: string;
@@ -201,7 +210,60 @@ export interface ResearchReportResponse {
   sections: ResearchReportSections;
   claims: Claim[];
   evidence: Evidence[];
+  statements?: FinancialStatementRow[];
 }
+
+export interface ResearchSummaryItem {
+  id: string;
+  ticker: string;
+  company_name: string;
+  citation_score: number;
+  total_claims: number;
+  verified_claims: number;
+  created_at: string;
+}
+
+export interface EvidenceExplorerRow {
+  report_id: string;
+  ticker: string;
+  claim: Claim;
+  evidence: Evidence[];
+}
+
+/* Debate Room (M1-09) */
+
+export type DebateMode = 'thesis' | 'claim_check';
+
+export interface DebateMessage {
+  id: string;
+  agent: 'bull' | 'bear' | 'neutral';
+  round: number;
+  text: string;
+  claims: Claim[];
+  verified_ratio: number;
+  flagged?: boolean;
+  created_at: string;
+}
+
+export interface DebateVerdict {
+  stance: 'favourable' | 'unfavourable' | 'mixed';
+  probability: number;
+  for: string[];
+  against: string[];
+  change_my_mind: string[];
+}
+
+export interface DebateRecord {
+  id: string;
+  ticker: string;
+  mode: DebateMode;
+  claim_text?: string | null;
+  messages: DebateMessage[];
+  verdict: DebateVerdict | null;
+  created_at: string;
+}
+
+/* Forecast Centre (M1-10) */
 
 export interface Forecast {
   id: string;
@@ -234,6 +296,78 @@ export interface ForecastMetricsResponse {
   reliability_bins: ReliabilityBin[];
 }
 
+/* Shield & Shock Lab (M1-11) */
+
+export interface ShieldClaimAssessment {
+  text: string;
+  verdict: 'supported' | 'contradicted' | 'unverified';
+  credibility: number;
+  sources: { title: string; url: string; domain?: string }[];
+}
+
+export interface ShieldAnalysisResponse {
+  id?: string;
+  event_type: 'real_macro' | 'unverified_claim' | 'poisoned_document' | 'scenario';
+  injection: {
+    found: boolean;
+    spans: string[];
+    removed_text: string;
+  };
+  claims: ShieldClaimAssessment[];
+  hype: {
+    score: number;
+    signals: string[];
+  };
+  clean_text: string;
+  overall_credibility: number;
+  summary: string;
+}
+
+export interface ShieldFlaggedItem {
+  id: string;
+  kind: 'prompt_injection' | 'fake_claim' | 'coordinated_hype' | 'malicious_doc';
+  source: string;
+  removed_text: string;
+  reason: string;
+  severity: 'low' | 'medium' | 'high';
+  created_at: string;
+}
+
+export type ShockPreset = 'rate_hike' | 'fake_fraud' | 'poisoned_doc';
+
+export interface ShockChangeItem {
+  item: string;
+  from: string;
+  to: string;
+  why: string;
+}
+
+export interface ShockResultResponse {
+  id: string;
+  input_type: string;
+  input_text: string;
+  classification: 'real_macro' | 'unverified_claim' | 'poisoned_document' | 'scenario';
+  confidence: number;
+  verification: {
+    verdict: string;
+    sources: { title: string; url: string }[];
+  };
+  blocked?: {
+    removed_text: string;
+    reason: string;
+  } | null;
+  diff: {
+    before: Record<string, unknown>;
+    after: Record<string, unknown>;
+    changes: ShockChangeItem[];
+  };
+  explanation: string;
+  state_changed: boolean;
+  created_at: string;
+}
+
+/* Portfolio (M1-12) */
+
 export interface PortfolioHolding {
   ticker: string;
   name: string;
@@ -253,6 +387,16 @@ export interface SectorAllocation {
   value: number;
 }
 
+export interface PaperTrade {
+  id: string;
+  ticker: string;
+  side: 'buy' | 'sell';
+  quantity: number;
+  price: number;
+  source: 'manual' | 'ai';
+  created_at: string;
+}
+
 export interface PortfolioResponse {
   cash: number;
   initial_capital: number;
@@ -264,6 +408,7 @@ export interface PortfolioResponse {
   day_pnl_pct: number;
   holdings: PortfolioHolding[];
   sector_allocation: SectorAllocation[];
+  recent_trades?: PaperTrade[];
   meta: DataFreshnessMeta;
 }
 
@@ -275,14 +420,106 @@ export interface PortfolioLimits {
   max_holdings: number;
 }
 
+export interface TradeOrderRequest {
+  ticker: string;
+  side: 'buy' | 'sell';
+  quantity: number;
+}
+
+export interface ProposedTrade {
+  ticker: string;
+  name: string;
+  sector: string;
+  side: 'buy' | 'sell';
+  quantity: number;
+  estimated_price: number;
+  estimated_value: number;
+  reason: string;
+}
+
+export interface PortfolioAiBuildResponse {
+  proposed_trades: ProposedTrade[];
+  expected_cash_pct: number;
+  expected_holdings_count: number;
+  summary: string;
+  within_limits: boolean;
+}
+
+/* Risk Centre (M1-13) */
+
+export interface RiskCorrelationPair {
+  pair: string;
+  correlation: number;
+}
+
 export interface RiskSummaryResponse {
   max_drawdown_pct: number;
   annualized_vol_pct: number;
   beta_vs_nifty: number;
   hhi_concentration: number;
   diversification_score: number;
+  sector_concentrations?: { sector: string; weight_pct: number }[];
+  top_correlations?: RiskCorrelationPair[];
   assumptions: string[];
 }
+
+export type StressScenarioType = 'market_fall' | 'sector' | 'rate_hike' | 'replay';
+
+export interface RiskStressHoldingImpact {
+  ticker: string;
+  sector: string;
+  current_value: number;
+  estimated_change_pct: number;
+  estimated_pnl: number;
+}
+
+export interface RiskStressResponse {
+  scenario_label: string;
+  scenario_type: StressScenarioType;
+  portfolio_impact_pct: number;
+  portfolio_impact_inr: number;
+  projected_value_inr: number;
+  holdings_impact: RiskStressHoldingImpact[];
+  assumptions: string[];
+  explanation: string;
+}
+
+export interface ReplayPoint {
+  date: string;
+  portfolio_indexed: number;
+  nifty_indexed: number;
+}
+
+export interface RiskReplayResponse {
+  scenario: string;
+  title: string;
+  period: string;
+  portfolio_drawdown_pct: number;
+  nifty_drawdown_pct: number;
+  worst_day_pct: number;
+  series: ReplayPoint[];
+  assumptions: string[];
+  summary: string;
+}
+
+/* Explainer & Glossary (M1-14) */
+
+export interface ExplainResponse {
+  original_text: string;
+  explained_text: string;
+  language: SupportedLanguage;
+  level: 'new';
+  preserved_numbers: string[];
+  cached?: boolean;
+}
+
+export interface GlossaryEntry {
+  term: string;
+  lang: SupportedLanguage;
+  definition: string;
+}
+
+/* Activity Feed */
 
 export type AgentRole =
   | 'boss'
@@ -310,16 +547,6 @@ export interface ActivityLogItem {
   cache_hit: boolean;
   status: 'ok' | 'flagged' | 'error';
   summary: string;
-  created_at: string;
-}
-
-export interface ShieldFlaggedItem {
-  id: string;
-  kind: 'prompt_injection' | 'fake_claim' | 'coordinated_hype' | 'malicious_doc';
-  source: string;
-  removed_text: string;
-  reason: string;
-  severity: 'low' | 'medium' | 'high';
   created_at: string;
 }
 
@@ -375,7 +602,7 @@ export type ShockSseEvent =
       data: {
         before: Record<string, unknown>;
         after: Record<string, unknown>;
-        changes: { item: string; from: string; to: string; why: string }[];
+        changes: ShockChangeItem[];
       };
     }
   | { event: 'explanation'; data: { text: string } }

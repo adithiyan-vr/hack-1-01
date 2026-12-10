@@ -1,6 +1,7 @@
-import { API_V1_BASE, getAccessToken, IS_MOCK_MODE } from '@/lib/api';
+import { API_V1_BASE, api, getAccessToken, shouldUseMocks } from '@/lib/api';
+import { runMockShock } from '@/lib/mockEngine';
 import sseStreamsMock from '@/mocks/sseStreams.json';
-import { ApiError, DebateSseEvent, ResearchSseEvent, ShockSseEvent } from '@/types/api';
+import { ApiError, DebateSseEvent, ResearchSseEvent, ShockPreset, ShockSseEvent } from '@/types/api';
 
 export type MockStreamKind = 'research' | 'debate' | 'shock';
 
@@ -111,16 +112,65 @@ export function createSseParser(onFrame: (frame: ParsedSseFrame) => void) {
   };
 }
 
+function buildMockFrames(
+  kind: MockStreamKind,
+  path: string,
+  body?: unknown
+): Array<{ event: string; data: unknown }> {
+  if (kind === 'research') {
+    const rawTicker = decodeURIComponent(path.split('/').pop() || 'RELIANCE.NS');
+    const report = api.ensureMockReportForTicker(rawTicker);
+    const baseFrames = sseStreamsMock.research as Array<{ event: string; data: unknown }>;
+    return baseFrames.map((f) =>
+      f.event === 'done'
+        ? { event: 'done', data: { report_id: report.id, citation_score: report.citation_score } }
+        : f
+    );
+  }
+
+  if (kind === 'shock') {
+    const payload = (body || {}) as { preset?: ShockPreset; text?: string; url?: string };
+    const shock = runMockShock({ preset: payload.preset, text: payload.text || payload.url });
+    const frames: Array<{ event: string; data: unknown }> = [
+      {
+        event: 'classified',
+        data: { type: shock.classification, confidence: shock.confidence },
+      },
+      {
+        event: 'progress',
+        data: { step: 'verify', label: 'Scanning for injection and verifying across trusted domains' },
+      },
+      {
+        event: 'verification',
+        data: shock.verification,
+      },
+    ];
+    if (shock.blocked) {
+      frames.push({ event: 'blocked', data: shock.blocked });
+    }
+    frames.push(
+      { event: 'diff', data: shock.diff },
+      { event: 'explanation', data: { text: shock.explanation } },
+      { event: 'done', data: { shock_id: shock.id, state_changed: shock.state_changed } }
+    );
+    return frames;
+  }
+
+  return sseStreamsMock[kind] as Array<{ event: string; data: unknown }>;
+}
+
 /**
  * Builds an authentic ReadableStream of UTF-8 SSE wire bytes from mock fixtures
- * so Phase 1 mock mode exercises the exact same fetch-reader parser pipeline.
+ * so mock mode exercises the exact same fetch-reader parser pipeline.
  */
 export function createMockSseByteStream(
   kind: MockStreamKind,
   delayMs = 450,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  path = '',
+  body?: unknown
 ): ReadableStream<Uint8Array> {
-  const frames = sseStreamsMock[kind] as Array<{ event: string; data: unknown }>;
+  const frames = buildMockFrames(kind, path, body);
   const encoder = new TextEncoder();
 
   return new ReadableStream<Uint8Array>({
@@ -195,8 +245,8 @@ export async function connectSseStream<TEvent extends TypedSseEvent = TypedSseEv
     try {
       let streamBody: ReadableStream<Uint8Array> | null = null;
 
-      if (IS_MOCK_MODE && mockKind) {
-        streamBody = createMockSseByteStream(mockKind, mockDelayMs, signal);
+      if (shouldUseMocks() && mockKind) {
+        streamBody = createMockSseByteStream(mockKind, mockDelayMs, signal, path, body);
       } else {
         const token = await getAccessToken();
         const headers = new Headers({
@@ -296,7 +346,7 @@ export async function connectSseStream<TEvent extends TypedSseEvent = TypedSseEv
       parser.feed(decoder.decode());
       parser.end();
 
-      if (doneReceived || (IS_MOCK_MODE && mockKind)) {
+      if (doneReceived || (shouldUseMocks() && mockKind)) {
         onStatusChange?.('completed');
         onComplete?.();
         return;

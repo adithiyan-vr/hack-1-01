@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { IS_MOCK_MODE, registerAuthTokenGetter } from '@/lib/api';
+import { registerAuthTokenGetter, shouldUseMocks } from '@/lib/api';
 import { HAS_SUPABASE_CONFIG, supabase } from '@/lib/supabase';
 
 export interface AuthUser {
@@ -34,7 +34,7 @@ interface StoredMockSession {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const useMockAuth = IS_MOCK_MODE || !HAS_SUPABASE_CONFIG || !supabase;
+  const useMockAuth = shouldUseMocks() || !HAS_SUPABASE_CONFIG || !supabase;
 
   const [user, setUser] = useState<AuthUser | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);

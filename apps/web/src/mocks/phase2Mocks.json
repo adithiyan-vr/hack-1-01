@@ -1,0 +1,203 @@
+{
+  "statements": {
+    "RELIANCE.NS": [
+      { "metric": "Revenue (TTM)", "latest": "₹9,64,210 Cr", "prior": "₹8,99,450 Cr", "yoy_change": "+7.2%" },
+      { "metric": "Net Profit (TTM)", "latest": "₹78,120 Cr", "prior": "₹72,340 Cr", "yoy_change": "+8.0%" },
+      { "metric": "EBITDA Margin", "latest": "18.4%", "prior": "17.9%", "yoy_change": "+50 bps" },
+      { "metric": "Net Debt / EBITDA", "latest": "0.82x", "prior": "0.89x", "yoy_change": "-0.07x" }
+    ],
+    "HDFCBANK.NS": [
+      { "metric": "Net Interest Income", "latest": "₹1,21,840 Cr", "prior": "₹1,09,120 Cr", "yoy_change": "+11.7%" },
+      { "metric": "Net Profit (TTM)", "latest": "₹66,410 Cr", "prior": "₹60,810 Cr", "yoy_change": "+9.2%" },
+      { "metric": "Net Interest Margin", "latest": "3.46%", "prior": "3.44%", "yoy_change": "+2 bps" },
+      { "metric": "Gross NPA", "latest": "1.33%", "prior": "1.34%", "yoy_change": "-1 bps" }
+    ],
+    "INFY.NS": [
+      { "metric": "Revenue (TTM)", "latest": "₹1,59,840 Cr", "prior": "₹1,52,180 Cr", "yoy_change": "+5.0%" },
+      { "metric": "Net Profit (TTM)", "latest": "₹27,420 Cr", "prior": "₹25,680 Cr", "yoy_change": "+6.8%" },
+      { "metric": "Operating Margin", "latest": "21.1%", "prior": "20.7%", "yoy_change": "+40 bps" },
+      { "metric": "Free Cash Flow Conversion", "latest": "98.2%", "prior": "94.5%", "yoy_change": "+370 bps" }
+    ]
+  },
+  "debates": [
+    {
+      "id": "deb-hdfc-001",
+      "ticker": "HDFCBANK.NS",
+      "mode": "thesis",
+      "claim_text": null,
+      "created_at": "2026-12-09T09:30:00Z",
+      "messages": [
+        {
+          "id": "dmsg-1",
+          "agent": "bull",
+          "round": 1,
+          "text": "Deposit growth outpaced credit expansion for three consecutive quarters, easing loan-to-deposit funding strain.",
+          "claims": [
+            {
+              "id": "clm-d1",
+              "type": "fact",
+              "text": "HDFC Bank deposit growth outpaced credit expansion for three quarters.",
+              "evidence_ids": ["ev-d1"],
+              "status": "verified",
+              "formula": null,
+              "supports": []
+            }
+          ],
+          "verified_ratio": 1.0,
+          "created_at": "2026-12-09T09:28:10Z"
+        },
+        {
+          "id": "dmsg-2",
+          "agent": "bear",
+          "round": 1,
+          "text": "Higher term-deposit share keeps funding costs sticky and limits rapid NIM expansion near 3.46%.",
+          "claims": [
+            {
+              "id": "clm-d2",
+              "type": "computed",
+              "text": "Deposit repricing sensitivity estimated at -8 bps NIM per 25 bps term-deposit rate rise.",
+              "evidence_ids": ["ev-d2"],
+              "status": "verified",
+              "formula": "nim_delta = -0.32 * deposit_rate_delta",
+              "supports": []
+            }
+          ],
+          "verified_ratio": 1.0,
+          "created_at": "2026-12-09T09:28:30Z"
+        },
+        {
+          "id": "dmsg-3",
+          "agent": "neutral",
+          "round": 1,
+          "text": "Asset quality remains stable with Gross NPA at 1.33%, keeping credit-cost volatility contained.",
+          "claims": [
+            {
+              "id": "clm-d3",
+              "type": "fact",
+              "text": "Gross NPA ratio stood at 1.33% in quarterly banking filings.",
+              "evidence_ids": ["ev-d2"],
+              "status": "verified",
+              "formula": null,
+              "supports": []
+            }
+          ],
+          "verified_ratio": 1.0,
+          "created_at": "2026-12-09T09:28:50Z"
+        },
+        {
+          "id": "dmsg-4",
+          "agent": "bull",
+          "round": 2,
+          "text": "Addressing Bear's clm-d2: branch additions help gather retail CASA deposits, cushioning wholesale cost sensitivity.",
+          "claims": [
+            {
+              "id": "clm-d4",
+              "type": "inference",
+              "text": "Retail branch expansion supports gradual CASA mix recovery.",
+              "evidence_ids": [],
+              "status": "verified",
+              "formula": null,
+              "supports": ["clm-d1"]
+            }
+          ],
+          "verified_ratio": 1.0,
+          "created_at": "2026-12-09T09:29:15Z"
+        },
+        {
+          "id": "dmsg-5",
+          "agent": "bear",
+          "round": 2,
+          "text": "Rebutting Bull's clm-d1: systemic liquidity tightness still forces banks to compete on retail term deposit pricing.",
+          "claims": [
+            {
+              "id": "clm-d5",
+              "type": "fact",
+              "text": "RBI liquidity commentary noted calibrated VRRR operations and elevated deposit competition.",
+              "evidence_ids": ["ev-d1"],
+              "status": "verified",
+              "formula": null,
+              "supports": []
+            }
+          ],
+          "verified_ratio": 1.0,
+          "created_at": "2026-12-09T09:29:35Z"
+        }
+      ],
+      "verdict": {
+        "stance": "mixed",
+        "probability": 0.56,
+        "for": ["clm-d1", "clm-d3"],
+        "against": ["clm-d2", "clm-d5"],
+        "change_my_mind": [
+          "CASA ratio rising back above 38% across two quarters",
+          "NIM compressing below 3.30% due to deposit repricing"
+        ]
+      }
+    }
+  ],
+  "replay_covid_2020": {
+    "scenario": "covid_2020",
+    "title": "Feb–Mar 2020 COVID-19 Market Shock Replay",
+    "period": "2020-02-19 to 2020-04-07",
+    "portfolio_drawdown_pct": -31.8,
+    "nifty_drawdown_pct": -36.8,
+    "worst_day_pct": -11.4,
+    "series": [
+      { "date": "2020-02-19", "portfolio_indexed": 100.0, "nifty_indexed": 100.0 },
+      { "date": "2020-02-26", "portfolio_indexed": 96.8, "nifty_indexed": 96.3 },
+      { "date": "2020-03-04", "portfolio_indexed": 93.1, "nifty_indexed": 92.6 },
+      { "date": "2020-03-11", "portfolio_indexed": 87.2, "nifty_indexed": 86.2 },
+      { "date": "2020-03-16", "portfolio_indexed": 78.4, "nifty_indexed": 75.8 },
+      { "date": "2020-03-23", "portfolio_indexed": 68.2, "nifty_indexed": 63.2 },
+      { "date": "2020-03-30", "portfolio_indexed": 73.1, "nifty_indexed": 68.5 },
+      { "date": "2020-04-07", "portfolio_indexed": 76.9, "nifty_indexed": 72.7 }
+    ],
+    "assumptions": [
+      "Replays current portfolio weights against historical NIFTY 50 & sector daily moves from Feb–Mar 2020",
+      "Assumes static holdings without rebalancing during the drawdown window"
+    ],
+    "summary": "Diversification across FMCG, IT, and a 14.2% cash buffer cushioned the simulated portfolio drawdown (-31.8%) relative to NIFTY 50 (-36.8%)."
+  },
+  "glossary": {
+    "p/e ratio": {
+      "en": "Price divided by yearly profit per share. Higher can mean investors expect faster growth, or that the stock is expensive.",
+      "hi": "शेयर की कीमत को प्रति शेयर सालाना मुनाफे से भाग देने पर मिलने वाला अनुपात। ज़्यादा P/E का मतलब तेज़ ग्रोथ की उम्मीद या महंगा मूल्यांकन हो सकता है।",
+      "ml": "ഓഹരി വിലയെ വാർഷിക പ്രതി-ഓഹരി ലാഭം കൊണ്ട് ഹരിക്കുന്ന അനുപാതം. ഉയർന്ന P/E വളർച്ചാ പ്രതീക്ഷയോ ഉയർന്ന മൂല്യനിർണ്ണയമോ സൂചിപ്പിക്കാം."
+    },
+    "drawdown": {
+      "en": "How far your portfolio or stock has fallen from its recent peak value to its lowest point.",
+      "hi": "आपका पोर्टफोलियो अपने उच्चतम स्तर से सबसे निचले स्तर तक कितना गिरा है, यह गिरावट ड्रॉडाउन कहलाती है।",
+      "ml": "ഒരു പോർട്ട്ഫോളിയോ അതിന്റെ ഉയർന്ന മൂല്യത്തിൽ നിന്ന് ഏറ്റവും താഴ്ന്ന നിലയിലേക്ക് എത്രത്തോളം ഇടിഞ്ഞു എന്നതാണ് ഡ്രോഡൗൺ."
+    },
+    "beta": {
+      "en": "How strongly a stock or portfolio moves compared with NIFTY 50. Above 1 means larger swings than the index.",
+      "hi": "निफ्टी 50 की तुलना में कोई शेयर या पोर्टफोलियो कितना ऊपर-नीचे होता है। 1 से ज़्यादा बीटा का मतलब बाज़ार से अधिक उतार-चढ़ाव है।",
+      "ml": "നിഫ്റ്റി 50-യുമായി താരതമ്യം ചെയ്യുമ്പോൾ ഒരു ഓഹരി എത്രത്തോളം ചലിക്കുന്നു എന്നതാണ് ബീറ്റ. 1-ൽ കൂടുതലാണെങ്കിൽ വിപണിയേക്കാൾ കൂടുതൽ ചാഞ്ചാട്ടമുണ്ടാകും."
+    },
+    "hhi": {
+      "en": "Herfindahl-Hirschman Index measuring concentration: closer to 0 means well spread out; closer to 1 means concentrated in very few bets.",
+      "hi": "पोर्टफोलियो एकाग्रता मापने का सूचकांक: 0 के पास होना अच्छे विविधीकरण को दर्शाता है, जबकि 1 के पास होना कुछ ही शेयरों में जोखिम दिखाता है।",
+      "ml": "പോർട്ട്ഫോളിയോ ഏകാഗ്രത അളക്കുന്ന സൂചിക: 0-നോട് അടുക്കുമ്പോൾ നല്ല വൈവിധ്യവൽക്കരണവും 1-നോട് അടുക്കുമ്പോൾ കുറച്ച് ഓഹരികളിൽ മാത്രം നിക്ഷേപവും സൂചിപ്പിക്കുന്നു."
+    },
+    "brier score": {
+      "en": "Calibration error score for probabilities (lower is better; 0 is perfect, 0.25 equals 50/50 guessing).",
+      "hi": "संभावना पूर्वानुमान की सटीकता मापने का स्कोर (कम स्कोर बेहतर है; 0 का मतलब पूर्ण सटीकता और 0.25 का मतलब 50/50 अनुमान)।",
+      "ml": "പ്രവചന സാധ്യതകളുടെ കൃത്യത അളക്കുന്ന സ്കോർ (കുറഞ്ഞ സ്കോർ മികച്ചതാണ്; 0 കൃത്യതയും 0.25 വെറും 50/50 ഊഹവുമാണ്)."
+    },
+    "ebitda": {
+      "en": "Operating profit before interest, taxes, depreciation, and amortization — shows core business cash earnings.",
+      "hi": "ब्याज, कर और मूल्यह्रास से पहले का परिचालन मुनाफा — यह कंपनी की मुख्य कमाई दर्शाता है।",
+      "ml": "പലിശ, നികുതി, തേയ്മാനം എന്നിവയ്ക്ക് മുമ്പുള്ള പ്രവർത്തന ലാഭം — ബിസിനസിന്റെ പ്രധാന വരുമാന ശേഷി കാണിക്കുന്നു."
+    },
+    "repo rate": {
+      "en": "The interest rate at which the Reserve Bank of India lends short-term funds to commercial banks.",
+      "hi": "वह ब्याज दर जिस पर भारतीय रिज़र्व बैंक वाणिज्यिक बैंकों को अल्पकालिक ऋण देता है।",
+      "ml": "റിസർവ് ബാങ്ക് ഓഫ് ഇന്ത്യ വാണിജ്യ ബാങ്കുകൾക്ക് ഹ്രസ്വകാല വായ്പ നൽകുന്ന പലിശ നിരക്ക്."
+    },
+    "citation score": {
+      "en": "Percentage of claims in a report verified against stored source passages or deterministic formulas.",
+      "hi": "रिपोर्ट में शामिल उन दावों का प्रतिशत जिन्हें मूल स्रोतों या सटीक गणना से सत्यापित किया गया है।",
+      "ml": "റിപ്പോർട്ടിലെ അവകാശവാദങ്ങളിൽ യഥാർത്ഥ ഉറവിടങ്ങളുമായി ഒത്തുനോക്കി സ്ഥിരീകരിച്ചവയുടെ ശതമാനം."
+    }
+  }
+}

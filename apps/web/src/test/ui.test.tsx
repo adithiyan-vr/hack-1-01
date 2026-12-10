@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@/lib/auth';
+import { PreferencesProvider } from '@/lib/preferences';
 import { CitationChip, DisclaimerBanner } from '@/components/ui';
 import { ComponentsDemoPage } from '@/pages/ComponentsDemoPage';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
@@ -134,14 +135,16 @@ describe('M1 UI Components & Auth Guard', () => {
 
     render(
       <AuthProvider>
-        <MemoryRouter initialEntries={['/']}>
-          <Routes>
-            <Route path="/" element={<AppShell />}>
-              <Route index element={<div>Home Content</div>} />
-              <Route path="research" element={<div>Research Page</div>} />
-            </Route>
-          </Routes>
-        </MemoryRouter>
+        <PreferencesProvider>
+          <MemoryRouter initialEntries={['/']}>
+            <Routes>
+              <Route path="/" element={<AppShell />}>
+                <Route index element={<div>Home Content</div>} />
+                <Route path="research" element={<div>Research Page</div>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </PreferencesProvider>
       </AuthProvider>
     );
 
