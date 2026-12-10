@@ -153,3 +153,176 @@ class ForecastMetricsResponse(BaseModel):
     base_rate_brier: float
     n: int
     reliability_bins: List[ReliabilityBin]
+
+
+# ===== Phase 2 M2 Schemas =====
+
+class ActivityLogItem(BaseModel):
+    id: str
+    request_id: str
+    agent: str
+    action: str
+    model: str
+    tokens_in: int = 0
+    tokens_out: int = 0
+    latency_ms: int = 0
+    cache_hit: bool = False
+    status: Literal["ok", "flagged", "error"] = "ok"
+    summary: str
+    created_at: str
+
+
+class PortfolioHolding(BaseModel):
+    ticker: str
+    name: str
+    sector: str
+    quantity: float
+    avg_price: float
+    current_price: float
+    market_value: float
+    pnl: float
+    pnl_pct: float
+    weight_pct: float
+
+
+class SectorAllocation(BaseModel):
+    sector: str
+    weight_pct: float
+    value: float
+
+
+class PaperTrade(BaseModel):
+    id: str
+    ticker: str
+    side: Literal["buy", "sell"]
+    quantity: float
+    price: float
+    source: Literal["manual", "ai"] = "manual"
+    created_at: str
+
+
+class PortfolioResponse(BaseModel):
+    cash: float
+    initial_capital: float
+    invested_value: float
+    total_value: float
+    total_pnl: float
+    total_pnl_pct: float
+    day_pnl: float
+    day_pnl_pct: float
+    holdings: List[PortfolioHolding]
+    sector_allocation: List[SectorAllocation]
+    recent_trades: List[PaperTrade] = Field(default_factory=list)
+    meta: DataFreshnessMeta
+
+
+class PortfolioLimits(BaseModel):
+    max_stock_pct: float
+    max_sector_pct: float
+    min_cash_pct: float
+    min_holdings: int
+    max_holdings: int
+
+
+class TradeOrderRequest(BaseModel):
+    ticker: str
+    side: Literal["buy", "sell"]
+    quantity: float = Field(..., gt=0)
+
+
+class ProposedTrade(BaseModel):
+    ticker: str
+    name: str
+    sector: str
+    side: Literal["buy", "sell"]
+    quantity: int
+    estimated_price: float
+    estimated_value: float
+    reason: str
+
+
+class PortfolioAiBuildResponse(BaseModel):
+    proposed_trades: List[ProposedTrade]
+    expected_cash_pct: float
+    expected_holdings_count: int
+    summary: str
+    within_limits: bool
+
+
+class RiskCorrelationPair(BaseModel):
+    pair: str
+    correlation: float
+
+
+class SectorConcentration(BaseModel):
+    sector: str
+    weight_pct: float
+
+
+class RiskSummaryResponse(BaseModel):
+    max_drawdown_pct: float
+    annualized_vol_pct: float
+    beta_vs_nifty: float
+    hhi_concentration: float
+    diversification_score: int
+    sector_concentrations: List[SectorConcentration] = Field(default_factory=list)
+    top_correlations: List[RiskCorrelationPair] = Field(default_factory=list)
+    assumptions: List[str] = Field(default_factory=list)
+
+
+class RiskStressHoldingImpact(BaseModel):
+    ticker: str
+    sector: str
+    current_value: float
+    estimated_change_pct: float
+    estimated_pnl: float
+
+
+class RiskStressScenarioInput(BaseModel):
+    type: Literal["market_fall", "sector", "rate_hike", "replay"]
+    params: Dict[str, Any] = Field(default_factory=dict)
+
+
+class RiskStressRequest(BaseModel):
+    scenario_text: Optional[str] = None
+    scenario: Optional[RiskStressScenarioInput] = None
+
+
+class RiskStressResponse(BaseModel):
+    scenario_label: str
+    scenario_type: Literal["market_fall", "sector", "rate_hike", "replay"]
+    portfolio_impact_pct: float
+    portfolio_impact_inr: float
+    projected_value_inr: float
+    holdings_impact: List[RiskStressHoldingImpact]
+    assumptions: List[str]
+    explanation: str
+
+
+class ReplayPoint(BaseModel):
+    date: str
+    portfolio_indexed: float
+    nifty_indexed: float
+
+
+class RiskReplayResponse(BaseModel):
+    scenario: str
+    title: str
+    period: str
+    portfolio_drawdown_pct: float
+    nifty_drawdown_pct: float
+    worst_day_pct: float
+    series: List[ReplayPoint]
+    assumptions: List[str]
+    summary: str
+
+
+class WatchlistItem(BaseModel):
+    ticker: str
+    name: Optional[str] = None
+    sector: Optional[str] = None
+    added_at: str
+
+
+class WatchlistAddRequest(BaseModel):
+    ticker: str

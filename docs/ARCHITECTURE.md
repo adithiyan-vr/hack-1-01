@@ -82,7 +82,7 @@ Keys read from `<PROVIDER>_API_KEY_1..3`. Round-robin; on 429/401/5xx mark key c
 | Page text | Context.dev | httpx+trafilatura-style strip (ASSUMPTION: simple HTML strip) | Tavily extract |
 | LLM | OpenAI key pool | cached output | error with friendly message |
 
-FinancialData.net and Alpha AI: **VERIFY** NSE coverage in their docs in task M2-09; default decision is *do not integrate*; record result here.
+FinancialData.net and Alpha AI: **VERIFIED in M2-09 — Decision: Do not integrate.** FinancialData.net focuses on global/US REST endpoints without dedicated free-tier NSE/BSE exchange coverage, and Alpha AI lacks a standardized public NSE REST feed (no API keys configured in `.env`). `yfinance` + `nsetools` + `snapshot.json` cover all 50 NIFTY 50 equities cleanly.
 
 ## 8. Security
 - Frontend: only `VITE_*` public URL + anon key. Backend holds service key; verifies Supabase JWT on every protected route (`Depends(current_user)`).

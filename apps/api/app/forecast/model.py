@@ -2,7 +2,7 @@ import logging
 import threading
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Literal, Optional, Tuple
+from typing import Any, Callable, Dict, List, Literal, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -13,20 +13,27 @@ from sklearn.metrics import brier_score_loss, log_loss
 from sklearn.preprocessing import StandardScaler
 
 from app.errors import AppError
+from app.forecast.backtest import compute_reliability_bins, run_walk_forward_backtest
 from app.forecast.features import FEATURE_COLUMNS, build_ticker_features
+from app.forecast.store import forecast_store
 from app.market.adapters import fetch_history_df
-from app.market.nifty50 import NIFTY_50_COMPANIES, normalize_ticker
-from app.schemas import Forecast, ForecastMetricsResponse, ReliabilityBin
+from app.market.nifty50 import NIFTY_50_COMPANIES, get_company_meta, normalize_ticker
+from app.schemas import Forecast, ForecastMetricsResponse
 
 logger = logging.getLogger(__name__)
 
 MIN_PROB = 0.05
 MAX_PROB = 0.95
+MAX_ADJ_PP = 10.0
 EMBARGO_DAYS = 20
 
 
 def _clip_prob(p: float) -> float:
     return float(np.clip(p, MIN_PROB, MAX_PROB))
+
+
+def clamp_adjustment_pp(adj_pp: float) -> float:
+    return float(np.clip(float(adj_pp), -MAX_ADJ_PP, MAX_ADJ_PP))
 
 
 def _confidence_from_prob(p: float) -> Literal["low", "medium", "high"]:
@@ -38,33 +45,53 @@ def _confidence_from_prob(p: float) -> Literal["low", "medium", "high"]:
     return "low"
 
 
-def _compute_reliability_bins(y_true: np.ndarray, y_prob: np.ndarray) -> List[ReliabilityBin]:
-    edges = [(0.05, 0.2), (0.2, 0.4), (0.4, 0.6), (0.6, 0.8), (0.8, 0.96)]
-    labels = ["0.05–0.2", "0.2–0.4", "0.4–0.6", "0.6–0.8", "0.8–0.95"]
-    bins: List[ReliabilityBin] = []
-    for (lo, hi), label in zip(edges, labels):
-        mask = (y_prob >= lo) & (y_prob < hi)
-        cnt = int(np.sum(mask))
-        if cnt == 0:
-            continue
-        bins.append(
-            ReliabilityBin(
-                bin_label=label,
-                predicted_mean=round(float(np.mean(y_prob[mask])), 4),
-                observed_freq=round(float(np.mean(y_true[mask])), 4),
-                count=cnt,
-            )
-        )
-    return bins
+def _default_llm_adjust_lookup(
+    ticker: str,
+    baseline_prob: float,
+    features: Dict[str, float],
+) -> Tuple[float, str]:
+    """Call M3's optional forecast adjustment hook if present; otherwise return 0 pp."""
+    try:
+        from app.agents.forecast_adjust import adjust_forecast  # type: ignore
+
+        res = adjust_forecast(ticker=ticker, baseline_probability=baseline_prob, features=features)
+        if isinstance(res, dict):
+            return float(res.get("adjustment_pp", 0.0)), str(res.get("reason", "Verified signal adjustment"))
+        if isinstance(res, tuple) and len(res) >= 2:
+            return float(res[0]), str(res[1])
+    except ImportError:
+        pass
+    except Exception as exc:
+        logger.warning("LLM forecast adjustment hook failed for %s: %s", ticker, exc)
+    return 0.0, "Quant baseline (no LLM adjustment applied)"
+
+
+def apply_bounded_llm_adjustment(
+    baseline_prob: float,
+    ticker: str,
+    features: Dict[str, float],
+    adjust_fn: Optional[Callable[[str, float, Dict[str, float]], Tuple[float, str]]] = None,
+) -> Tuple[float, float, str]:
+    """Apply bounded (+/-10 pp) adjustment and clamp final probability to [0.05, 0.95]."""
+    fn = adjust_fn or _default_llm_adjust_lookup
+    try:
+        raw_adj, reason = fn(ticker, baseline_prob, features)
+    except Exception as exc:
+        logger.warning("Forecast adjust_fn failed for %s: %s", ticker, exc)
+        raw_adj, reason = 0.0, "Quant baseline (adjustment failed)"
+
+    clamped_adj = round(clamp_adjustment_pp(raw_adj), 1)
+    adjusted_prob = round(_clip_prob(baseline_prob + (clamped_adj / 100.0)), 4)
+    return adjusted_prob, clamped_adj, (reason or "Quant baseline")[:300]
 
 
 class PooledForecastModel:
-    """Pooled NIFTY 50 logistic regression model with Platt/Isotonic calibration."""
+    """Pooled NIFTY 50 logistic regression model with Platt/Isotonic calibration & walk-forward backtest."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self.scaler = StandardScaler()
-        self.base_clf = LogisticRegression(C=0.5, max_iter=1000, random_state=42)
+        self.base_clf = LogisticRegression(max_iter=1000, random_state=42)
         self.calibrator_type: Literal["platt", "isotonic"] = "platt"
         self.platt_clf: Optional[LogisticRegression] = None
         self.iso_reg: Optional[IsotonicRegression] = None
@@ -76,8 +103,10 @@ class PooledForecastModel:
         self,
         ticker_dfs: Dict[str, pd.DataFrame],
         nifty_df: pd.DataFrame,
+        *,
+        run_backtest: bool = True,
     ) -> ForecastMetricsResponse:
-        """Train pooled logistic regression and pick best calibrator by validation Brier score."""
+        """Train pooled logistic regression, pick best calibrator, and optionally run walk-forward backtest."""
         frames: List[pd.DataFrame] = []
         for ticker, df in ticker_dfs.items():
             if df is None or df.empty:
@@ -134,19 +163,17 @@ class PooledForecastModel:
         X_cal_s = scaler.transform(X_cal)
         X_val_s = scaler.transform(X_val)
 
-        base_clf = LogisticRegression(C=0.5, max_iter=1000, random_state=42)
+        base_clf = LogisticRegression(max_iter=1000, random_state=42)
         base_clf.fit(X_train_s, y_train)
 
         cal_logits = base_clf.decision_function(X_cal_s).reshape(-1, 1)
         val_logits = base_clf.decision_function(X_val_s).reshape(-1, 1)
 
-        # Platt scaling (sigmoid)
-        platt = LogisticRegression(C=1.0, max_iter=500, random_state=42)
+        platt = LogisticRegression(max_iter=500, random_state=42)
         platt.fit(cal_logits, y_cal)
         val_prob_platt = np.clip(platt.predict_proba(val_logits)[:, 1], MIN_PROB, MAX_PROB)
         brier_platt = float(brier_score_loss(y_val, val_prob_platt))
 
-        # Isotonic calibration
         iso = IsotonicRegression(y_min=MIN_PROB, y_max=MAX_PROB, out_of_bounds="clip")
         iso.fit(cal_logits.ravel(), y_cal)
         val_prob_iso = np.clip(iso.predict(val_logits.ravel()), MIN_PROB, MAX_PROB)
@@ -171,8 +198,14 @@ class PooledForecastModel:
             log_loss=round(val_log_loss, 4),
             base_rate_brier=round(base_rate_brier, 4),
             n=int(len(y_val)),
-            reliability_bins=_compute_reliability_bins(y_val, val_probs),
+            reliability_bins=compute_reliability_bins(y_val, val_probs),
         )
+
+        if run_backtest and len(unique_dates) >= 120:
+            bt_metrics, bt_items, bt_outcomes = run_walk_forward_backtest(ticker_dfs, nifty_df)
+            if bt_metrics.n > 0:
+                metrics = bt_metrics
+                forecast_store.save_backtest_batch(bt_items, bt_outcomes)
 
         with self._lock:
             self.scaler = scaler
@@ -184,13 +217,14 @@ class PooledForecastModel:
             self.trained_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
             self.is_trained = True
 
+        forecast_store.set_metrics(metrics)
         logger.info(
             "Forecast model trained: rows=%d val_n=%d calibrator=%s brier=%.4f base_brier=%.4f",
             len(pooled),
-            len(y_val),
+            metrics.n,
             chosen_type,
-            chosen_brier,
-            base_rate_brier,
+            metrics.brier,
+            metrics.base_rate_brier,
         )
         return metrics
 
@@ -222,13 +256,16 @@ class PooledForecastModel:
                 if len(sub) >= 120:
                     ticker_dfs[t] = sub
 
-        return self.train_from_dataframes(ticker_dfs, nifty_df)
+        return self.train_from_dataframes(ticker_dfs, nifty_df, run_backtest=True)
 
     def predict_from_dataframes(
         self,
         ticker: str,
         stock_df: pd.DataFrame,
         nifty_df: pd.DataFrame,
+        *,
+        adjust_fn: Optional[Callable[[str, float, Dict[str, float]], Tuple[float, str]]] = None,
+        apply_llm_adjust: bool = True,
     ) -> Forecast:
         """Predict 20-trading-day outperformance probability from OHLCV DataFrames."""
         if not self.is_trained:
@@ -242,7 +279,10 @@ class PooledForecastModel:
                 status_code=422,
             )
 
+        latest_series = feat_df.iloc[-1]
         latest = feat_df.iloc[[-1]][FEATURE_COLUMNS].to_numpy(dtype=float)
+        feature_dict = {col: round(float(latest_series[col]), 6) for col in FEATURE_COLUMNS}
+
         with self._lock:
             scaled = self.scaler.transform(latest)
             logit = self.base_clf.decision_function(scaled).reshape(-1, 1)
@@ -253,19 +293,33 @@ class PooledForecastModel:
             else:
                 raw_p = float(self.base_clf.predict_proba(scaled)[:, 1][0])
 
-        prob = round(_clip_prob(raw_p), 4)
+        baseline_prob = round(_clip_prob(raw_p), 4)
+        norm_ticker = normalize_ticker(ticker)
+
+        if apply_llm_adjust:
+            prob, adj_pp, adj_reason = apply_bounded_llm_adjustment(
+                baseline_prob,
+                norm_ticker,
+                feature_dict,
+                adjust_fn=adjust_fn,
+            )
+        else:
+            prob = baseline_prob
+            adj_pp = 0.0
+            adj_reason = f"Pooled NIFTY 50 logistic regression ({self.calibrator_type} calibrated)"
+
         now = datetime.now(timezone.utc)
         resolves = now + timedelta(days=28)
 
         return Forecast(
-            id=f"fc-{uuid.uuid4().hex[:12]}",
-            ticker=normalize_ticker(ticker),
+            id=str(uuid.uuid4()),
+            ticker=norm_ticker,
             kind="live",
             horizon_days=20,
             probability=prob,
-            baseline_probability=prob,
-            llm_adjustment_pp=0.0,
-            adjustment_reason=f"Pooled NIFTY 50 logistic regression ({self.calibrator_type} calibrated)",
+            baseline_probability=baseline_prob,
+            llm_adjustment_pp=adj_pp,
+            adjustment_reason=adj_reason,
             confidence=_confidence_from_prob(prob),
             status="awaiting_outcome",
             made_at=now.isoformat().replace("+00:00", "Z"),
@@ -273,7 +327,13 @@ class PooledForecastModel:
             actual_outperformed=None,
         )
 
-    def predict_ticker(self, raw_ticker: str) -> Forecast:
+    def predict_ticker(
+        self,
+        raw_ticker: str,
+        *,
+        apply_llm_adjust: bool = True,
+        persist: bool = True,
+    ) -> Forecast:
         """Ensure model is trained on pooled NIFTY 50 data and predict for raw_ticker."""
         with self._lock:
             if not self.is_trained:
@@ -282,7 +342,15 @@ class PooledForecastModel:
         ticker = normalize_ticker(raw_ticker)
         stock_df = fetch_history_df(ticker, period="1y")
         nifty_df = fetch_history_df("^NSEI", period="1y")
-        return self.predict_from_dataframes(ticker, stock_df, nifty_df)
+        fc = self.predict_from_dataframes(
+            ticker,
+            stock_df,
+            nifty_df,
+            apply_llm_adjust=apply_llm_adjust,
+        )
+        if persist:
+            forecast_store.save_forecast(fc)
+        return fc
 
     def get_metrics(self) -> ForecastMetricsResponse:
         with self._lock:
@@ -291,5 +359,77 @@ class PooledForecastModel:
             assert self.metrics is not None
             return self.metrics
 
+    def recompute_forecasts(
+        self,
+        affected_sectors: Dict[str, float],
+        *,
+        reason: str = "Macro shock sector sensitivity update",
+    ) -> List[Dict[str, Any]]:
+        """
+        M2-14 shock hook: recompute / adjust forecasts for sectors affected by a verified macro event.
+
+        `affected_sectors` maps sector name -> probability shift in percentage points (e.g. {'Financials': -4.0}).
+        """
+        with self._lock:
+            if not self.is_trained:
+                self.train_live()
+
+        norm_sectors = {k.strip().lower(): float(v) for k, v in affected_sectors.items()}
+        existing_live = {
+            f.ticker: f for f in forecast_store.list_forecasts(kind="live", limit=100)
+        }
+
+        changes: List[Dict[str, Any]] = []
+        for comp in NIFTY_50_COMPANIES:
+            sec = comp["sector"]
+            shift_pp = norm_sectors.get(sec.lower())
+            if shift_pp is None or shift_pp == 0.0:
+                continue
+
+            ticker = comp["ticker"]
+            prev = existing_live.get(ticker)
+            if prev is None:
+                try:
+                    prev = self.predict_ticker(ticker, apply_llm_adjust=False, persist=False)
+                except Exception:
+                    continue
+
+            before_prob = prev.probability
+            clamped_shift = round(clamp_adjustment_pp(prev.llm_adjustment_pp + shift_pp), 1)
+            new_prob = round(_clip_prob(prev.baseline_probability + clamped_shift / 100.0), 4)
+
+            updated = prev.model_copy(
+                update={
+                    "id": str(uuid.uuid4()),
+                    "probability": new_prob,
+                    "llm_adjustment_pp": clamped_shift,
+                    "adjustment_reason": f"{reason} ({sec} {shift_pp:+.1f} pp)"[:300],
+                    "confidence": _confidence_from_prob(new_prob),
+                    "made_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                }
+            )
+            forecast_store.save_forecast(updated)
+            changes.append(
+                {
+                    "ticker": ticker,
+                    "name": comp["name"],
+                    "sector": sec,
+                    "before_probability": before_prob,
+                    "after_probability": new_prob,
+                    "delta_pp": round((new_prob - before_prob) * 100.0, 2),
+                }
+            )
+
+        return changes
+
 
 forecast_engine = PooledForecastModel()
+
+
+def recompute_forecasts(
+    affected_sectors: Dict[str, float],
+    *,
+    reason: str = "Macro shock sector sensitivity update",
+) -> List[Dict[str, Any]]:
+    """Module-level M2-14 shock hook callable by M3 shock router."""
+    return forecast_engine.recompute_forecasts(affected_sectors, reason=reason)

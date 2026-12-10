@@ -1,0 +1,31 @@
+# Illustrative assumption: equity sector sensitivity (%) per +25 bps RBI repo rate hike
+# and forecast probability shift (pp) for M2-14 shock hooks.
+assumption_note: "Illustrative assumption: hand-calibrated sector sensitivities per +25 bps repo rate hike."
+
+rate_hike_equity_pct_per_25bps:
+  Financials: -3.2
+  Auto: -2.6
+  Consumer Discretionary: -2.2
+  Industrials: -1.8
+  Materials: -1.5
+  Utilities: -1.6
+  Metals: -1.4
+  Telecom: -1.2
+  Energy: -0.9
+  FMCG: -0.5
+  Healthcare: -0.4
+  IT: 0.6
+
+rate_hike_forecast_pp_per_25bps:
+  Financials: -4.0
+  Auto: -3.0
+  Consumer Discretionary: -2.5
+  Industrials: -2.0
+  Materials: -1.5
+  Utilities: -1.5
+  Metals: -1.0
+  Telecom: -1.0
+  Energy: -0.5
+  FMCG: 0.0
+  Healthcare: 0.5
+  IT: 1.5

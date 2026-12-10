@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.config.settings import get_settings
 from app.errors import AppError
-from app.routers import companies, forecasts, health, market, research
+from app.routers import activity, companies, forecasts, health, market, portfolio, research, risk, watchlist
 from app.schemas import ApiErrorEnvelope, ErrorDetail
 
 logging.basicConfig(
@@ -126,7 +126,11 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(market.router)
     app.include_router(companies.router)
+    app.include_router(watchlist.router)
     app.include_router(forecasts.router)
+    app.include_router(portfolio.router)
+    app.include_router(risk.router)
+    app.include_router(activity.router)
     app.include_router(research.router)
 
     return app
