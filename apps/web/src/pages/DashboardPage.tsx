@@ -29,7 +29,7 @@ import {
   SkeletonTile,
   StatTile,
 } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, setMockModeOverride, shouldUseMocks } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { DASHBOARD_REFRESH_MS, MARKET_HOLIDAY_NOTE } from '@/lib/constants';
 import {
@@ -162,7 +162,23 @@ export const DashboardPage: React.FC = () => {
 
       <DisclaimerBanner compact extraNote={MARKET_HOLIDAY_NOTE} />
 
-      {error && <ErrorState message={error} onRetry={() => void loadDashboard(false)} />}
+      {error && (
+        <div className="space-y-2">
+          <ErrorState message={error} onRetry={() => void loadDashboard(false)} />
+          {!shouldUseMocks() && (
+            <button
+              type="button"
+              onClick={() => {
+                setMockModeOverride(true);
+                window.location.reload();
+              }}
+              className="rounded-full border border-border bg-surface px-4 py-1.5 text-xs font-semibold text-forest hover:bg-cream-deep"
+            >
+              Switch back to Mocks On
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Top Hero Stat Tiles */}
       {loading ? (

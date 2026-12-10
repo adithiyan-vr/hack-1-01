@@ -85,7 +85,12 @@ export function setMockModeOverride(useMocks: boolean | null): void {
   }
 }
 
-export const API_V1_BASE = `${rawBaseUrl || 'http://localhost:8000'}/api/v1`;
+export const API_V1_BASE =
+  rawBaseUrl.length > 0
+    ? `${rawBaseUrl}/api/v1`
+    : import.meta.env.DEV
+      ? '/api/v1'
+      : 'http://localhost:8000/api/v1';
 
 type TokenGetter = () => Promise<string | null> | string | null;
 
@@ -123,10 +128,19 @@ async function request<T>(
     }
   }
 
-  const response = await fetch(`${API_V1_BASE}${path}`, {
-    ...rest,
-    headers: reqHeaders,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_V1_BASE}${path}`, {
+      ...rest,
+      headers: reqHeaders,
+    });
+  } catch {
+    throw new ApiError(
+      `Cannot reach backend API at ${API_V1_BASE}. Make sure the FastAPI server is running on port 8000 or switch back to "Mocks On" in the top bar.`,
+      0,
+      'UPSTREAM_UNAVAILABLE'
+    );
+  }
 
   if (!response.ok) {
     let envelope: ApiErrorEnvelope | null = null;

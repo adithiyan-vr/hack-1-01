@@ -59,8 +59,28 @@ export const AppShell: React.FC = () => {
   const [searching, setSearching] = useState(false);
   const [highlightedIdx, setHighlightedIdx] = useState(-1);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [apiReachable, setApiReachable] = useState<boolean | null>(null);
 
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (mocksActive) {
+      setApiReachable(null);
+      return;
+    }
+    let active = true;
+    api
+      .health()
+      .then(() => {
+        if (active) setApiReachable(true);
+      })
+      .catch(() => {
+        if (active) setApiReachable(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [mocksActive]);
 
   useEffect(() => {
     let active = true;
@@ -271,10 +291,16 @@ export const AppShell: React.FC = () => {
                 className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                   mocksActive
                     ? 'border-pastel-sand-border bg-pastel-sand text-pastel-sand-text'
-                    : 'border-pastel-mint-border bg-pastel-mint text-pastel-mint-text'
+                    : apiReachable === false
+                      ? 'border-pastel-rose-border bg-pastel-rose text-pastel-rose-text'
+                      : 'border-pastel-mint-border bg-pastel-mint text-pastel-mint-text'
                 }`}
               >
-                {mocksActive ? 'Mocks On' : 'Live API'}
+                {mocksActive
+                  ? 'Mocks On'
+                  : apiReachable === false
+                    ? 'Live API (Offline)'
+                    : 'Live API'}
               </button>
             </div>
 
