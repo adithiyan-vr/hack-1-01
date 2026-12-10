@@ -27,6 +27,7 @@ export default defineConfig({
             if (normalized.includes('/@supabase/')) {
               return 'vendor-supabase';
             }
+<<<<<<< Updated upstream
             if (
               normalized.includes('/recharts/') ||
               normalized.includes('/d3-') ||
@@ -35,6 +36,8 @@ export default defineConfig({
               return 'vendor-charts';
             }
             return 'vendor';
+=======
+>>>>>>> Stashed changes
           }
         },
       },
