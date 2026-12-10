@@ -22,15 +22,15 @@ def market_status() -> MarketStatusResponse:
 
 
 @router.get("/indices", response_model=MarketIndicesResponse)
-def market_indices() -> MarketIndicesResponse:
+def market_indices(refresh: bool = Query(default=False)) -> MarketIndicesResponse:
     """Return NIFTY 50 and SENSEX values + 1-month series."""
-    return get_indices()
+    return get_indices(refresh=refresh)
 
 
 @router.get("/movers", response_model=MarketMoversResponse)
-def market_movers() -> MarketMoversResponse:
+def market_movers(refresh: bool = Query(default=False)) -> MarketMoversResponse:
     """Return top NIFTY 50 gainers and losers."""
-    return get_movers()
+    return get_movers(refresh=refresh)
 
 
 @router.get("/news", response_model=MarketNewsResponse)
@@ -41,9 +41,9 @@ def market_news(limit: int = Query(default=6, ge=1, le=25)) -> MarketNewsRespons
 
 
 @router.get("/quote/{ticker}", response_model=QuoteResponse)
-def market_quote(ticker: str) -> QuoteResponse:
+def market_quote(ticker: str, refresh: bool = Query(default=False)) -> QuoteResponse:
     """Return latest quote for a ticker or alias code."""
-    return get_quote(ticker)
+    return get_quote(ticker, refresh=refresh)
 
 
 @router.get("/history/{ticker}", response_model=HistoryResponse)

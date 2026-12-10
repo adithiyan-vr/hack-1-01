@@ -293,6 +293,7 @@ export async function connectSseStream<TEvent extends TypedSseEvent = TypedSseEv
       const reader = streamBody.getReader();
       const decoder = new TextDecoder('utf-8');
 
+      let streamErrorMessage: string | null = null;
       const parser = createSseParser((frame) => {
         if (frame.id) lastEventId = frame.id;
         if (frame.retry !== undefined) serverRetryMs = frame.retry;
@@ -315,6 +316,10 @@ export async function connectSseStream<TEvent extends TypedSseEvent = TypedSseEv
 
         if (frame.event === 'done') {
           doneReceived = true;
+        }
+        if (frame.event === 'error' && parsedData && typeof parsedData === 'object') {
+          const msg = (parsedData as { message?: string }).message;
+          streamErrorMessage = msg || 'SSE stream reported an error';
         }
 
         onEvent({
@@ -345,6 +350,12 @@ export async function connectSseStream<TEvent extends TypedSseEvent = TypedSseEv
 
       parser.feed(decoder.decode());
       parser.end();
+
+      if (streamErrorMessage) {
+        onStatusChange?.('error');
+        onError?.(new Error(streamErrorMessage));
+        return;
+      }
 
       if (doneReceived || (shouldUseMocks() && mockKind)) {
         onStatusChange?.('completed');

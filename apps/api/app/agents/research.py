@@ -54,6 +54,7 @@ class ResearchGatherOutput:
     docs: List[RawEvidenceDoc] = field(default_factory=list)
     blocked: List[BlockedSpanNotice] = field(default_factory=list)
     metrics_snapshot: Dict[str, Any] = field(default_factory=dict)
+    statements: List[Dict[str, str]] = field(default_factory=list)
 
 
 class _LLMExtractedClaim(BaseModel):
@@ -109,7 +110,7 @@ def _extract_page_text(url: str, settings: Settings) -> str:
 
     try:
         with httpx.Client(timeout=5.0, follow_redirects=True) as client:
-            resp = client.get(url, headers={"User-Agent": "SignalDeskBot/0.1"})
+            resp = client.get(url, headers={"User-Agent": "SiftBot/0.1"})
         if resp.status_code == 200 and "text" in resp.headers.get("content-type", ""):
             return _strip_html(resp.text)[:2500]
     except Exception:
@@ -164,13 +165,47 @@ def _fetch_tavily_company_news(ticker: str, company_name: str, settings: Setting
         return []
 
 
+def _fmt_inr_cr(val: Optional[float]) -> Optional[str]:
+    if val is None or not isinstance(val, (int, float)) or val == 0:
+        return None
+    cr = float(val) / 1e7
+    return f"Rs {cr:,.0f} Cr"
+
+
 def _fetch_yfinance_fundamentals(ticker: str) -> Dict[str, Any]:
-    """Best-effort fetch of company info / summary from yfinance (never raises)."""
+    """Best-effort fetch of company info / summary and annual statement rows from yfinance (never raises)."""
     try:
         tk = yf.Ticker(ticker)
         info = tk.info or {}
         if not isinstance(info, dict):
-            return {}
+            info = {}
+
+        rev_latest = info.get("totalRevenue")
+        rev_prior = None
+        ni_latest = info.get("netIncomeToCommon")
+        ni_prior = None
+        try:
+            inc = tk.income_stmt
+            if inc is not None and not inc.empty and inc.shape[1] >= 1:
+                for rev_key in ("Total Revenue", "Operating Revenue"):
+                    if rev_key in inc.index:
+                        row = inc.loc[rev_key].dropna()
+                        if len(row) >= 1:
+                            rev_latest = float(row.iloc[0])
+                        if len(row) >= 2:
+                            rev_prior = float(row.iloc[1])
+                        break
+                for ni_key in ("Net Income", "Net Income Common Stockholders"):
+                    if ni_key in inc.index:
+                        row = inc.loc[ni_key].dropna()
+                        if len(row) >= 1:
+                            ni_latest = float(row.iloc[0])
+                        if len(row) >= 2:
+                            ni_prior = float(row.iloc[1])
+                        break
+        except Exception:
+            pass
+
         return {
             "summary": str(info.get("longBusinessSummary") or "")[:1200],
             "revenue_growth": info.get("revenueGrowth"),
@@ -180,6 +215,10 @@ def _fetch_yfinance_fundamentals(ticker: str) -> Dict[str, Any]:
             "trailing_pe": info.get("trailingPE"),
             "fifty_two_week_high": info.get("fiftyTwoWeekHigh"),
             "fifty_two_week_low": info.get("fiftyTwoWeekLow"),
+            "revenue_latest": rev_latest,
+            "revenue_prior": rev_prior,
+            "net_income_latest": ni_latest,
+            "net_income_prior": ni_prior,
         }
     except Exception:
         return {}
@@ -273,24 +312,79 @@ class ResearchAgent:
             page=1,
         )
 
-        # 2. Fundamentals (yfinance best-effort)
+        # 2. Fundamentals (yfinance best-effort) & structured financial statements
         yf_info = _fetch_yfinance_fundamentals(norm_ticker)
+        statement_rows: List[Dict[str, str]] = []
         if yf_info:
+            metrics_snapshot["fundamentals"] = yf_info
             parts: List[str] = []
             if yf_info.get("summary"):
                 parts.append(yf_info["summary"][:450])
-            if isinstance(yf_info.get("revenue_growth"), (int, float)):
-                parts.append(
-                    f"Reported revenue growth is {yf_info['revenue_growth'] * 100:.1f}% YoY."
+
+            rev_lat = _fmt_inr_cr(yf_info.get("revenue_latest"))
+            rev_pri = _fmt_inr_cr(yf_info.get("revenue_prior"))
+            rev_g = yf_info.get("revenue_growth")
+            if rev_lat:
+                yoy_s = f"{rev_g * 100:+.1f}%" if isinstance(rev_g, (int, float)) else (
+                    f"{((yf_info['revenue_latest'] - yf_info['revenue_prior']) / yf_info['revenue_prior']) * 100:+.1f}%"
+                    if isinstance(yf_info.get("revenue_prior"), (int, float)) and yf_info["revenue_prior"]
+                    else "N/A"
                 )
+                statement_rows.append(
+                    {
+                        "metric": "Total Revenue",
+                        "latest": rev_lat,
+                        "prior": rev_pri or "—",
+                        "yoy_change": yoy_s,
+                    }
+                )
+                parts.append(f"Annual revenue stands at {rev_lat} ({yoy_s} YoY).")
+
+            ni_lat = _fmt_inr_cr(yf_info.get("net_income_latest"))
+            ni_pri = _fmt_inr_cr(yf_info.get("net_income_prior"))
+            if ni_lat:
+                ni_yoy = (
+                    f"{((yf_info['net_income_latest'] - yf_info['net_income_prior']) / abs(yf_info['net_income_prior'])) * 100:+.1f}%"
+                    if isinstance(yf_info.get("net_income_prior"), (int, float)) and yf_info["net_income_prior"]
+                    else "—"
+                )
+                statement_rows.append(
+                    {
+                        "metric": "Net Profit",
+                        "latest": ni_lat,
+                        "prior": ni_pri or "—",
+                        "yoy_change": ni_yoy,
+                    }
+                )
+                parts.append(f"Annual net profit stands at {ni_lat}.")
+
+            if isinstance(rev_g, (int, float)):
+                parts.append(f"Reported revenue growth is {rev_g * 100:.1f}% YoY.")
             if isinstance(yf_info.get("profit_margins"), (int, float)):
-                parts.append(
-                    f"Net profit margin is {yf_info['profit_margins'] * 100:.1f}%."
+                pm = yf_info["profit_margins"] * 100
+                statement_rows.append(
+                    {"metric": "Net Profit Margin", "latest": f"{pm:.1f}%", "prior": "—", "yoy_change": "Latest"}
                 )
+                parts.append(f"Net profit margin is {pm:.1f}%.")
             if isinstance(yf_info.get("return_on_equity"), (int, float)):
-                parts.append(
-                    f"Return on equity (ROE) stands at {yf_info['return_on_equity'] * 100:.1f}%."
+                roe = yf_info["return_on_equity"] * 100
+                statement_rows.append(
+                    {"metric": "Return on Equity (ROE)", "latest": f"{roe:.1f}%", "prior": "—", "yoy_change": "Latest"}
                 )
+                parts.append(f"Return on equity (ROE) stands at {roe:.1f}%.")
+            pe_val = yf_info.get("trailing_pe") or quote.pe_ratio
+            if isinstance(pe_val, (int, float)) and pe_val > 0:
+                statement_rows.append(
+                    {"metric": "Trailing P/E Ratio", "latest": f"{float(pe_val):.1f}x", "prior": "—", "yoy_change": "Valuation"}
+                )
+                parts.append(f"Trailing P/E multiple is {float(pe_val):.1f}x.")
+            if isinstance(yf_info.get("debt_to_equity"), (int, float)):
+                dte = float(yf_info["debt_to_equity"])
+                statement_rows.append(
+                    {"metric": "Debt / Equity", "latest": f"{dte:.1f}%", "prior": "—", "yoy_change": "Leverage"}
+                )
+                parts.append(f"Debt-to-equity ratio is {dte:.1f}%.")
+
             if parts:
                 _scan_and_add(
                     source_type="statement",
@@ -299,6 +393,26 @@ class ResearchAgent:
                     raw_text=" ".join(parts),
                     page=1,
                 )
+
+        if not statement_rows:
+            statement_rows.append(
+                {
+                    "metric": "Session Price & Return (3M)",
+                    "latest": f"Rs {quote.price:,.2f}",
+                    "prior": f"Rs {start_close:,.2f}",
+                    "yoy_change": f"{ret_3m_pct:+.2f}%",
+                }
+            )
+            if quote.market_cap_cr:
+                statement_rows.append(
+                    {
+                        "metric": "Market Capitalization",
+                        "latest": f"Rs {quote.market_cap_cr:,.0f} Cr",
+                        "prior": "—",
+                        "yoy_change": "Live",
+                    }
+                )
+        metrics_snapshot["statements"] = statement_rows
 
         # 3. Live multi-platform news (Tavily -> Google News + Bing News + Yahoo Finance -> market news/snapshot)
         tavily_hits = _fetch_tavily_company_news(norm_ticker, company_name, self._settings)
@@ -362,6 +476,7 @@ class ResearchAgent:
             docs=docs,
             blocked=blocked,
             metrics_snapshot=metrics_snapshot,
+            statements=statement_rows,
         )
 
     def _deterministic_claims_fallback(
@@ -374,10 +489,12 @@ class ResearchAgent:
 
         for doc in gather.docs:
             passage = doc.source_text[:280].strip()
-            if len(doc.source_text) > 280 and "." in passage:
-                last_dot = passage.rfind(".")
-                if last_dot > 80:
-                    passage = passage[: last_dot + 1].strip()
+            if len(doc.source_text) > 280:
+                sentences = re.split(r"(?<=[!?])\s+|(?<!\d)\.(?!\d)\s+", passage)
+                if len(sentences) > 1 and len(sentences[0]) > 40:
+                    passage = sentences[0].strip()
+                    if not passage.endswith((".", "!", "?")):
+                        passage += "."
             evidence_items.append(
                 EvidenceItem(
                     id=doc.id,
@@ -422,14 +539,22 @@ class ResearchAgent:
                         )
                     )
 
-            for ev in evidence_items[1:4]:
-                snippet = ev.passage.split(".")[0].strip()
+            for ev in evidence_items[1:5]:
+                # Split only on real sentence endings, NEVER inside decimals like "4.2%"
+                sentences = [
+                    s.strip()
+                    for s in re.split(r"(?<=[!?])\s+|(?<!\d)\.(?!\d)\s+", ev.passage.strip())
+                    if len(s.strip()) > 18
+                ]
+                snippet = sentences[0] if sentences else ev.passage[:220].strip()
+                if not snippet.endswith((".", "!", "?")):
+                    snippet = f"{snippet}."
                 if len(snippet) > 15:
                     claims.append(
                         ClaimItem(
                             id=str(uuid.uuid4()),
                             type="fact",
-                            text=f"{snippet}.",
+                            text=snippet,
                             evidence_ids=[ev.id],
                         )
                     )

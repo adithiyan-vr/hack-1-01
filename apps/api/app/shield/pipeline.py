@@ -143,7 +143,7 @@ def fetch_url_text(url: str, settings: Settings) -> str:
 
     try:
         with httpx.Client(timeout=6.0, follow_redirects=True) as client:
-            resp = client.get(url, headers={"User-Agent": "SignalDeskShield/0.1"})
+            resp = client.get(url, headers={"User-Agent": "SiftShield/0.1"})
         if resp.status_code == 200:
             ctype = resp.headers.get("content-type", "")
             if "html" in ctype or "text" in ctype or not ctype:

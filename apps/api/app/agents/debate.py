@@ -14,6 +14,7 @@ from app.config.settings import Settings, get_settings
 from app.db.client import get_supabase_client
 from app.guardrails.guard import enforce_guardrails
 from app.llm.client import OpenAIClient, get_openai_client, log_ai_activity
+from app.market.adapters import get_indices
 from app.market.nifty50 import normalize_ticker
 from app.shield.pipeline import ShieldPipeline
 
@@ -40,6 +41,7 @@ class DebateVerdictModel(BaseModel):
     for_claims: List[str] = Field(default_factory=list, alias="for")
     against: List[str] = Field(default_factory=list)
     change_my_mind: List[str] = Field(default_factory=list)
+    rationale: Optional[str] = None
 
     model_config = {"populate_by_name": True}
 
@@ -420,15 +422,158 @@ class DebateOrchestrator:
             gather = ra.gather_documents(debate.ticker)
             ver, ev_items = ra.extract_and_verify(gather, user_id=user_id)
             verified = [c for c in ver.claims if c.status == "verified"]
+
+            # Enrich with live benchmark index context & crowd sentiment derived from cross-checked headlines
+            extra_claims: List[ClaimItem] = []
+            try:
+                idx_res = get_indices()
+                if idx_res.indices:
+                    nifty = idx_res.indices[0]
+                    bench_text = (
+                        f"Benchmark {nifty.name} is at {nifty.value:,.2f} ({nifty.change_pct:+.2f}% on the session), "
+                        f"setting broader market context for {gather.company_name} ({gather.sector})."
+                    )
+                    bench_ev = EvidenceItem(
+                        id=str(uuid.uuid4()),
+                        source_type="price_data",
+                        title=f"NSE Benchmark Snapshot ({idx_res.meta.source})",
+                        url="https://www.nseindia.com/",
+                        retrieved_at=_now_iso(),
+                        page=1,
+                        passage=bench_text[:300],
+                        source_text=bench_text,
+                    )
+                    ev_items.append(bench_ev)
+                    extra_claims.append(
+                        ClaimItem(
+                            id=str(uuid.uuid4()),
+                            type="fact",
+                            text=bench_text,
+                            evidence_ids=[bench_ev.id],
+                        )
+                    )
+            except Exception:
+                pass
+
+            try:
+                from app.agents.sentiment import SocialSentimentAgent
+
+                headline_posts = [
+                    f"{ev.title}. {ev.passage}"
+                    for ev in ev_items
+                    if ev.source_type in ("news", "web")
+                ]
+                if headline_posts:
+                    sent = SocialSentimentAgent(settings=self._settings, llm_client=self._llm).analyze(
+                        debate.ticker,
+                        posts=headline_posts,
+                    )
+                    sent_text = (
+                        f"Cross-platform news mood for {gather.company_name} scores {sent.label} "
+                        f"({sent.mood:+.2f} across {sent.sample_size} live press items; crowd mood is not fact)."
+                    )
+                    sent_ev = EvidenceItem(
+                        id=str(uuid.uuid4()),
+                        source_type="web",
+                        title="Multi-Platform News Sentiment Aggregate",
+                        url="https://news.google.com/",
+                        retrieved_at=_now_iso(),
+                        page=None,
+                        passage=sent_text[:300],
+                        source_text=sent_text,
+                    )
+                    ev_items.append(sent_ev)
+                    extra_claims.append(
+                        ClaimItem(
+                            id=str(uuid.uuid4()),
+                            type="fact",
+                            text=sent_text,
+                            evidence_ids=[sent_ev.id],
+                        )
+                    )
+            except Exception:
+                pass
+
+            if extra_claims:
+                extra_ver = verify_claims(extra_claims, ev_items)
+                verified.extend([c for c in extra_ver.claims if c.status == "verified"])
+
             if verified:
+                ret_3m = gather.metrics_snapshot.get("return_3m_pct")
+                q_meta = gather.metrics_snapshot.get("quote") or {}
+                fund_meta = gather.metrics_snapshot.get("fundamentals") or {}
+                ctx_parts = [
+                    f"Company: {gather.company_name} ({gather.ticker}, {gather.sector})",
+                ]
+                if q_meta.get("price") is not None:
+                    ctx_parts.append(
+                        f"Live price Rs {q_meta['price']:,.2f} ({q_meta.get('change_pct', 0.0):+.2f}%)"
+                    )
+                if ret_3m is not None:
+                    ctx_parts.append(f"3M return {ret_3m:+.2f}%")
+                if isinstance(fund_meta.get("trailing_pe"), (int, float)):
+                    ctx_parts.append(f"P/E {fund_meta['trailing_pe']:.1f}x")
+                if isinstance(fund_meta.get("return_on_equity"), (int, float)):
+                    ctx_parts.append(f"ROE {fund_meta['return_on_equity'] * 100:.1f}%")
+                ctx_parts.append(f"Sources: {len(ev_items)} live items across {', '.join(platforms_checked)}")
                 return (
                     verified,
                     ev_items,
-                    f"Cross-checked {len(ev_items)} live sources across {', '.join(platforms_checked)} for {debate.ticker}.",
+                    " | ".join(ctx_parts),
                     platforms_checked,
                 )
         except Exception as exc:
-            logger.warning("Live debate gather failed for %s, checking stored reports: %s", debate.ticker, exc)
+            logger.warning("Live debate gather failed for %s, checking web/stored fallback: %s", debate.ticker, exc)
+
+        # Fallback: direct live web cross-check for uncommon symbols before stored reports
+        try:
+            from app.agents.web_crosscheck import cross_check_web_sources
+
+            clean_sym = debate.ticker.replace(".NS", "").replace(".BO", "")
+            hits = cross_check_web_sources(
+                f"{clean_sym} India NSE stock news fundamentals",
+                ticker=debate.ticker,
+                settings=self._settings,
+                max_results=5,
+            )
+            if hits:
+                now = _now_iso()
+                ev_items_w: List[EvidenceItem] = []
+                claims_w: List[ClaimItem] = []
+                for h in hits[:4]:
+                    ev_id = str(uuid.uuid4())
+                    snippet = f"{h['title']}. {h.get('content', '')}".strip()[:280]
+                    ev_items_w.append(
+                        EvidenceItem(
+                            id=ev_id,
+                            source_type="news",
+                            title=f"[{h.get('platform', 'Web')} · {h.get('publisher', 'News')}] {h['title']}",
+                            url=h.get("article_url") or h["url"],
+                            retrieved_at=now,
+                            page=None,
+                            passage=snippet,
+                            source_text=snippet,
+                        )
+                    )
+                    claims_w.append(
+                        ClaimItem(
+                            id=str(uuid.uuid4()),
+                            type="fact",
+                            text=snippet,
+                            evidence_ids=[ev_id],
+                        )
+                    )
+                ver_w = verify_claims(claims_w, ev_items_w)
+                verified_w = [c for c in ver_w.claims if c.status == "verified"]
+                if verified_w:
+                    return (
+                        verified_w,
+                        ev_items_w,
+                        f"Cross-checked {len(ev_items_w)} live web news items across {', '.join(platforms_checked)} for {debate.ticker}.",
+                        platforms_checked,
+                    )
+        except Exception:
+            pass
 
         # Fallback to stored report only if live gather yielded nothing
         summaries = research_store.list_reports(user_id=user_id, ticker=debate.ticker)
@@ -583,32 +728,63 @@ class DebateOrchestrator:
             except Exception as exc:
                 logger.warning("Debate %s R%d LLM fallback: %s", agent, round_num, exc)
 
-        # Dynamic evidence-driven turn builder (uses live multi-platform claims & cited sources)
-        idx_offset = {"bull": 0, "bear": 1, "neutral": 2}[agent]
-        if round_num == 2:
-            idx_offset += 1
+        # Structured multi-source real-data turn builder (assigns distinct claims/sources per agent & round)
+        used_cids = {c.id for m in prior_messages for c in m.claims}
+        bucket_quote: List[ClaimItem] = []
+        bucket_fund: List[ClaimItem] = []
+        bucket_news: List[ClaimItem] = []
+        bucket_macro: List[ClaimItem] = []
+        for c in verified_pool:
+            ev = ev_map.get(c.evidence_ids[0]) if c.evidence_ids else None
+            st = ev.source_type if ev else ""
+            txt_l = c.text.lower()
+            if "benchmark" in txt_l or "crowd mood" in txt_l or st == "web":
+                bucket_macro.append(c)
+            elif st == "price_data" or c.type == "computed":
+                bucket_quote.append(c)
+            elif st == "statement":
+                bucket_fund.append(c)
+            elif st == "news":
+                bucket_news.append(c)
+            else:
+                bucket_macro.append(c)
+
+        def _pick_distinct(candidates: List[ClaimItem], fallback_list: List[ClaimItem]) -> Optional[ClaimItem]:
+            for item in candidates:
+                if item.id not in used_cids:
+                    used_cids.add(item.id)
+                    return item.model_copy(deep=True)
+            for item in fallback_list:
+                if item.id not in used_cids:
+                    used_cids.add(item.id)
+                    return item.model_copy(deep=True)
+            return candidates[0].model_copy(deep=True) if candidates else (
+                fallback_list[0].model_copy(deep=True) if fallback_list else None
+            )
 
         chosen: List[ClaimItem] = []
         if verified_pool:
-            primary = verified_pool[idx_offset % len(verified_pool)].model_copy(deep=True)
-            chosen.append(primary)
-            if len(verified_pool) > 1:
-                secondary = verified_pool[(idx_offset + 2) % len(verified_pool)].model_copy(deep=True)
-                if secondary.id != primary.id:
-                    chosen.append(secondary)
-            if round_num == 2 and opposing_claims:
-                opp = opposing_claims[0]
-                if opp.id != chosen[0].id:
-                    rebut_claim = ClaimItem(
-                        id=str(uuid.uuid4()),
-                        type="inference",
-                        text=f"{agent.capitalize()} rebuttal weighing {opp.id[:8]} against live verified evidence (AI inference).",
-                        evidence_ids=[],
-                        supports=[chosen[0].id],
-                    )
-                    chosen.append(rebut_claim)
+            if round_num == 1:
+                role_order = {
+                    "bull": (bucket_fund + bucket_quote, bucket_news + verified_pool),
+                    "bear": (bucket_news + bucket_quote, bucket_macro + verified_pool),
+                    "neutral": (bucket_macro + bucket_news, bucket_quote + verified_pool),
+                }[agent]
+            else:
+                role_order = {
+                    "bull": (bucket_news + bucket_quote, bucket_fund + verified_pool),
+                    "bear": (bucket_quote + bucket_fund, bucket_news + verified_pool),
+                    "neutral": (bucket_fund + bucket_macro, bucket_news + verified_pool),
+                }[agent]
 
-        ver = verify_claims(chosen + verified_pool[:1] if any(c.type == "inference" for c in chosen) else chosen, evidence_pool)
+            c_primary = _pick_distinct(role_order[0], role_order[1])
+            if c_primary is not None:
+                chosen.append(c_primary)
+            c_secondary = _pick_distinct(role_order[1], verified_pool)
+            if c_secondary is not None and all(c.id != c_secondary.id for c in chosen):
+                chosen.append(c_secondary)
+
+        ver = verify_claims(chosen, evidence_pool)
         turn_ids = {c.id for c in chosen}
         checked_turn_claims = [c for c in ver.claims if c.id in turn_ids]
         verified_ratio = (
@@ -618,11 +794,11 @@ class DebateOrchestrator:
         )
 
         c0 = chosen[0] if chosen else None
-        c1 = chosen[1] if len(chosen) > 1 and chosen[1].type != "inference" else None
+        c1 = chosen[1] if len(chosen) > 1 else None
         ev0 = ev_map.get(c0.evidence_ids[0]) if (c0 and c0.evidence_ids) else None
         ev1 = ev_map.get(c1.evidence_ids[0]) if (c1 and c1.evidence_ids) else None
         src0 = ev0.title if ev0 else "live market feeds"
-        src1 = ev1.title if ev1 else src0
+        src1 = ev1.title if ev1 else "cross-checked filings"
 
         if debate.mode == "claim_check" and debate.claim_text:
             has_corroboration = any(
@@ -632,75 +808,92 @@ class DebateOrchestrator:
             if has_corroboration:
                 if agent == "bull":
                     raw_txt = (
-                        f"Cross-platform search surfaced corroborating reporting from {src0}: "
-                        f"{c0.text if c0 else debate.claim_text} [{c0.id[:8] if c0 else 'web'}]."
+                        f"Corroborating articles located across {src0}: {c0.text if c0 else debate.claim_text} "
+                        f"Supporting market context ({src1}) should be weighed alongside official filings."
                     )
                 elif agent == "bear":
                     raw_txt = (
-                        f"Even with press matches ({src0}), investors should still confirm whether primary NSE/BSE or SEBI filings "
-                        f"match the full claim scope [{c0.id[:8] if c0 else 'web'}]."
+                        f"Press matches in {src0} highlight material attention, yet primary NSE/BSE or SEBI filings "
+                        f"must confirm full scope before treating this as settled fact."
                     )
                 else:
                     raw_txt = (
-                        f"Cross-checking across web press and regulatory domains ({src0}) supports parts of the claim, "
-                        f"subject to official filing updates [{c0.id[:8] if c0 else 'web'}]."
+                        f"Multi-platform cross-checking ({src0}) partially corroborates the claim headline, leaving execution "
+                        f"and regulatory specifics pending exchange disclosure."
                     )
             else:
-                if agent == "bull":
-                    raw_txt = (
-                        f"Any upside or turnaround thesis must remain strictly grounded in verified disclosures rather than unconfirmed rumours "
-                        f"[{c0.id[:8] if c0 else 'shield'}]."
-                    )
-                elif agent == "bear":
-                    raw_txt = (
-                        f"Cross-checking across Google News, Bing News, and NSE/SEBI domains found zero corroboration for "
-                        f"'{debate.claim_text[:90]}' [{c0.id[:8] if c0 else 'shield'}]."
-                    )
+                if round_num == 1:
+                    if agent == "bull":
+                        raw_txt = (
+                            f"Since live search found zero regulatory or press backing for the rumour, fundamental valuation "
+                            f"for {debate.ticker} should stay anchored strictly on verified disclosures ({src0})."
+                        )
+                    elif agent == "bear":
+                        raw_txt = (
+                            f"Cross-checking across Google News, Bing News, and NSE/SEBI domains found zero corroboration for "
+                            f"'{debate.claim_text[:100]}'. Rumour risk and reputational overhang cannot be dismissed until clarified."
+                        )
+                    else:
+                        raw_txt = (
+                            f"Automated cross-platform scan across news and regulatory registries found no confirming evidence; "
+                            f"the claim remains unverified with strict separation from price facts."
+                        )
                 else:
-                    raw_txt = (
-                        f"No trusted regulatory notice or business press article confirmed the claim across checked platforms; "
-                        f"status stays unverified [{c0.id[:8] if c0 else 'shield'}]."
-                    )
+                    if agent == "bull":
+                        raw_txt = (
+                            f"Countering Bear R1 rumour risk, the absence of SEBI or exchange notices reinforces that unverified claims "
+                            f"lack evidentiary weight against audited financial disclosures ({src0})."
+                        )
+                    elif agent == "bear":
+                        raw_txt = (
+                            f"Even if unconfirmed, retail and social volatility around unverified headlines can trigger short-term "
+                            f"liquidity swings if management has not issued an exchange clarification."
+                        )
+                    else:
+                        raw_txt = (
+                            f"Synthesis keeps the claim quarantined as unverified while monitoring NSE/BSE corporate announcement "
+                            f"feeds for any formal response regarding {debate.ticker}."
+                        )
         else:
-            snippet0 = c0.text if c0 else f"live quotes for {debate.ticker}"
+            snippet0 = c0.text if c0 else f"Live session quote data tracked for {debate.ticker}."
             snippet1 = c1.text if c1 else ""
             if round_num == 1:
                 if agent == "bull":
                     raw_txt = (
-                        f"Bullish case grounded in {src0}: {snippet0}"
-                        + (f" Supporting context ({src1}): {snippet1}" if snippet1 else "")
-                        + f" [{c0.id[:8] if c0 else 'ev'}]."
+                        f"Constructive Thesis ({src0}): {snippet0}"
+                        + (f" Additionally, {src1} confirms: {snippet1}" if snippet1 else "")
                     )
                 elif agent == "bear":
                     raw_txt = (
-                        f"Bearish risk check from {src0}: {snippet0}"
-                        + (f" Cross-platform news ({src1}) warrants caution: {snippet1}" if snippet1 else "")
-                        + f" [{c0.id[:8] if c0 else 'ev'}]."
+                        f"Key Risk & Valuation Check ({src0}): {snippet0}"
+                        + (f" Downside caution highlighted by {src1}: {snippet1}" if snippet1 else "")
                     )
                 else:
                     raw_txt = (
-                        f"Neutral synthesis across {len(evidence_pool)} live sources ({src0}): {snippet0}"
+                        f"Balanced Baseline across {len(evidence_pool)} live sources ({src0}): {snippet0}"
                         + (f" Alongside {src1}: {snippet1}" if snippet1 else "")
-                        + f" [{c0.id[:8] if c0 else 'ev'}]."
                     )
             else:
-                opp_claim = opposing_claims[0] if opposing_claims else None
-                opp_ref = opp_claim.id[:8] if opp_claim else "prior"
-                opp_snip = (opp_claim.text[:90] + "...") if opp_claim and len(opp_claim.text) > 90 else (opp_claim.text if opp_claim else "prior argument")
+                target_agent = "bear" if agent == "bull" else ("bull" if agent == "bear" else "bull")
+                opp_prev = next((m for m in reversed(prior_messages) if m.agent == target_agent and m.round == 1), None)
+                opp_focus = opp_prev.claims[0].text[:110] if (opp_prev and opp_prev.claims) else "prior round concerns"
                 if agent == "bull":
                     raw_txt = (
-                        f"Rebutting [{opp_ref}] ('{opp_snip}'), {src0} shows: {snippet0} "
-                        f"[{c0.id[:8] if c0 else 'ev'}]."
+                        f"Rebuttal to Bear Case (\"{(opp_prev.text[:100] + '...') if opp_prev else opp_focus}\"): "
+                        f"Fresh check of {src0} reinforces resilience — {snippet0}"
+                        + (f" ({src1}: {snippet1})" if snippet1 else "")
                     )
                 elif agent == "bear":
                     raw_txt = (
-                        f"Challenging [{opp_ref}] ('{opp_snip}'), downside sensitivity remains anchored by {src0}: {snippet0} "
-                        f"[{c0.id[:8] if c0 else 'ev'}]."
+                        f"Rebuttal to Bull Case: While constructive drivers exist, margin/cycle headwinds visible in {src0} "
+                        f"warrant caution — {snippet0}"
+                        + (f" ({src1}: {snippet1})" if snippet1 else "")
                     )
                 else:
                     raw_txt = (
-                        f"Weighing [{opp_ref}] against live evidence from {src0}: {snippet0} "
-                        f"[{c0.id[:8] if c0 else 'ev'}]."
+                        f"Cross-Examination Synthesis ({src0}): Weighing Bull momentum against Bear sensitivity shows that "
+                        f"{snippet0}"
+                        + (f" Further context ({src1}): {snippet1}" if snippet1 else "")
                     )
 
         guarded = enforce_guardrails(raw_txt, agent_name=agent)
@@ -734,24 +927,53 @@ class DebateOrchestrator:
         debate: DebateRecordModel,
         messages: List[DebateMessageModel],
         verified_pool: List[ClaimItem],
+        context_note: str = "",
+        platforms_checked: Optional[List[str]] = None,
     ) -> DebateVerdictModel:
         bull_ids = list(
             dict.fromkeys(c.id for m in messages if m.agent == "bull" for c in m.claims if c.status == "verified")
         )
-        bear_ids = list(
+        bear_raw = list(
             dict.fromkeys(c.id for m in messages if m.agent == "bear" for c in m.claims if c.status == "verified")
         )
+        # Keep Bull and Bear claim lists distinct so verdict sides never show identical IDs
+        bear_ids = [cid for cid in bear_raw if cid not in set(bull_ids[:2])] or bear_raw
 
-        # Pull baseline probability from forecast engine if cached/available (informational)
+        # Pull baseline probability from forecast engine if cached/available (informational),
+        # otherwise compute signal-weighted baseline from live metrics in context_note / verified_pool
         base_prob = 0.54 if debate.mode == "thesis" else 0.22
+        forecast_used = False
         try:
             from app.forecast.store import forecast_store
 
             existing = forecast_store.list_forecasts(ticker=debate.ticker, kind="live", limit=1)
             if existing and debate.mode == "thesis":
                 base_prob = float(existing[0].probability)
+                forecast_used = True
         except Exception:
             pass
+
+        if not forecast_used and debate.mode == "thesis" and verified_pool:
+            score = 0.50
+            combined_text = " ".join(c.text.lower() for c in verified_pool)
+            import re as _re
+
+            m_ret = _re.search(r"price return is ([+-]?\d+(?:\.\d+)?)%", combined_text)
+            if m_ret:
+                ret_v = float(m_ret.group(1))
+                score += max(-0.14, min(0.14, ret_v / 100.0))
+            m_roe = _re.search(r"roe\) stands at (\d+(?:\.\d+)?)%", combined_text)
+            if m_roe and float(m_roe.group(1)) >= 14.0:
+                score += 0.05
+            m_rev = _re.search(r"revenue growth is ([+-]?\d+(?:\.\d+)?)%", combined_text)
+            if m_rev:
+                rg = float(m_rev.group(1))
+                score += 0.04 if rg > 5.0 else (-0.04 if rg < 0 else 0.0)
+            if "scores bullish" in combined_text:
+                score += 0.05
+            elif "scores bearish" in combined_text:
+                score -= 0.05
+            base_prob = max(0.25, min(0.80, round(score, 2)))
 
         if self._llm.is_configured:
             try:
@@ -782,6 +1004,7 @@ class DebateOrchestrator:
                 return DebateVerdictModel(
                     stance=res.data.stance,
                     probability=prob,
+                    rationale=context_note or f"Verified synthesis across {len(messages)} turns for {debate.ticker}.",
                     **{
                         "for": res.data.for_ids or bull_ids[:3],
                         "against": res.data.against_ids or bear_ids[:3],
@@ -791,6 +1014,7 @@ class DebateOrchestrator:
             except Exception as exc:
                 logger.warning("Judge LLM fallback: %s", exc)
 
+        plat_str = ", ".join(platforms_checked or ["Yahoo Finance", "Google News", "Bing News"])
         if debate.mode == "claim_check":
             has_corroboration = any(
                 "assessment: supported" in c.text.lower() or "corroborated by" in c.text.lower()
@@ -803,22 +1027,36 @@ class DebateOrchestrator:
                     "Official NSE/BSE corporate filing contradicting press reports",
                     "Updated regulatory clarification from SEBI or RBI",
                 ]
+                rationale = (
+                    f"Cross-checking across {plat_str} located corroborating news reporting on the claim. "
+                    "Informational credibility is favourable pending primary exchange filing verification."
+                )
             else:
                 stance = "unfavourable"
                 cmm = [
                     "Official filing on NSE/BSE or SEBI circular confirming the claim",
                     "Corroboration from at least two major regulated financial news outlets",
                 ]
+                rationale = (
+                    f"Cross-checking across {plat_str} returned zero corroborating trusted articles or regulatory disclosures. "
+                    "The claim remains unverified and is not incorporated into forecasts or portfolio weights."
+                )
         else:
             stance = "favourable" if base_prob >= 0.58 else ("unfavourable" if base_prob <= 0.42 else "mixed")
             cmm = [
                 f"Quarterly revenue or margin trajectory shifting > 150 bps for {debate.ticker}",
                 "Verified regulatory or macro policy change affecting sector earnings",
             ]
+            rationale = (
+                f"Synthesized {len(verified_pool)} verified evidence claims across {plat_str}. "
+                + (f"Market & fundamentals summary — {context_note}. " if context_note else "")
+                + f"Judge view is {stance} ({int(round(base_prob * 100))}% informational)."
+            )
 
         return DebateVerdictModel(
             stance=stance,
             probability=max(0.05, min(0.95, round(base_prob, 2))),
+            rationale=enforce_guardrails(rationale, agent_name="judge").text,
             **{
                 "for": bull_ids[:3],
                 "against": bear_ids[:3],
@@ -900,7 +1138,13 @@ class DebateOrchestrator:
                     },
                 )
 
-        verdict = self._run_judge(debate=debate, messages=messages, verified_pool=verified_pool)
+        verdict = self._run_judge(
+            debate=debate,
+            messages=messages,
+            verified_pool=verified_pool,
+            context_note=context_note,
+            platforms_checked=platforms_checked,
+        )
         pub_evidence = [
             EvidencePublic(
                 id=ev.id,

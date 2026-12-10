@@ -19,7 +19,7 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
-    app_name: str = "SignalDesk"
+    app_name: str = "Sift"
     app_version: str = "0.1.0"
     app_env: str = "development"
     allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173,https://signaldesk-proto.netlify.app"
