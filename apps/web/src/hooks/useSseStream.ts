@@ -28,6 +28,11 @@ export function useSseStream<TEvent extends TypedSseEvent = TypedSseEvent>(
   const [error, setError] = useState<string | null>(null);
   const [lastPingAt, setLastPingAt] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const onEventRef = useRef(options.onEvent);
+
+  useEffect(() => {
+    onEventRef.current = options.onEvent;
+  }, [options.onEvent]);
 
   const stop = useCallback(() => {
     if (controllerRef.current) {
@@ -64,12 +69,12 @@ export function useSseStream<TEvent extends TypedSseEvent = TypedSseEvent>(
         onPing: () => setLastPingAt(new Date().toISOString()),
         onEvent: (evt) => {
           setEvents((prev) => [...prev, evt]);
-          options.onEvent?.(evt);
+          onEventRef.current?.(evt);
         },
         onError: (err) => setError(err.message),
       });
     },
-    [options.maxRetries, options.mockDelayMs, options.mockKind, options.onEvent, stop]
+    [options.maxRetries, options.mockDelayMs, options.mockKind, stop]
   );
 
   useEffect(() => {

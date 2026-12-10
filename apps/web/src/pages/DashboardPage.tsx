@@ -143,7 +143,7 @@ export const DashboardPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full border border-border bg-surface px-3 py-1 text-[11px] text-muted">
-            Auto-refreshes every 60s
+            Auto-refreshes every 20s
           </span>
           <button
             type="button"

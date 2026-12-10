@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, Globe, History, Play, Scale, Square } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Globe, History, Play, Scale, Square } from 'lucide-react';
 import {
   AgentAvatar,
   Badge,
@@ -23,6 +23,13 @@ import {
   Evidence,
 } from '@/types/api';
 
+function cleanDebateText(text: string): string {
+  return text
+    .replace(/\s*\[(?:[0-9a-f]{6,36}|ev|prior|web|shield)\]/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export const DebateRoomPage: React.FC = () => {
   const [ticker, setTicker] = useState('HDFCBANK.NS');
   const [mode, setMode] = useState<DebateMode>('thesis');
@@ -43,7 +50,14 @@ export const DebateRoomPage: React.FC = () => {
     start,
     stop,
     reset,
-  } = useSseStream();
+  } = useSseStream({
+    onEvent: (evt) => {
+      if (evt.event === 'error') {
+        const d = (evt.data || {}) as { message?: string };
+        setError(d.message || 'Debate execution failed.');
+      }
+    },
+  });
 
   const loadHistory = useCallback(async () => {
     setLoadingHistory(true);
@@ -156,6 +170,27 @@ export const DebateRoomPage: React.FC = () => {
   const activePlatforms =
     events.length > 0 ? streamedDoneMeta.platforms_checked : selectedDebate?.platforms_checked ?? [];
 
+  const claimById = useMemo(() => {
+    const map = new Map<string, Claim>();
+    for (const m of activeMessages) {
+      for (const c of m.claims) {
+        map.set(c.id, c);
+      }
+    }
+    return map;
+  }, [activeMessages]);
+
+  const evidenceById = useMemo(() => {
+    const map = new Map<string, Evidence>();
+    for (const ev of activeEvidence) {
+      map.set(ev.id, ev);
+    }
+    return map;
+  }, [activeEvidence]);
+
+  const activeTickerLabel =
+    events.length > 0 ? ticker.trim().toUpperCase() : selectedDebate?.ticker ?? ticker.trim().toUpperCase();
+
   const currentRound = useMemo(() => {
     const roundEvents = events.filter((e) => e.event === 'round');
     if (roundEvents.length > 0) {
@@ -167,7 +202,7 @@ export const DebateRoomPage: React.FC = () => {
   }, [activeMessages, events]);
 
   const verdictSummaryText = activeVerdict
-    ? `Judge stance is ${activeVerdict.stance} with informational probability ${Math.round(
+    ? `${activeVerdict.rationale ? `${activeVerdict.rationale} ` : ''}Judge stance is ${activeVerdict.stance} with informational probability ${Math.round(
         activeVerdict.probability * 100
       )}%. What would change the verdict: ${activeVerdict.change_my_mind.join('; ')}.`
     : '';
@@ -236,16 +271,32 @@ export const DebateRoomPage: React.FC = () => {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
             <div className="sm:col-span-4">
               <label htmlFor="debate-ticker" className="mb-1 block text-xs font-medium text-ink">
-                Company Ticker
+                Company Ticker or Name
               </label>
               <input
                 id="debate-ticker"
                 type="text"
                 value={ticker}
                 onChange={(e) => setTicker(e.target.value)}
-                placeholder="HDFCBANK.NS"
+                placeholder="HDFCBANK.NS or SBIN.NS"
                 className="w-full rounded-xl border border-border bg-surface-soft px-3 py-2 text-xs text-ink sm:text-sm"
               />
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {['RELIANCE.NS', 'HDFCBANK.NS', 'INFY.NS', 'SBIN.NS', 'TCS.NS'].map((sym) => (
+                  <button
+                    key={sym}
+                    type="button"
+                    onClick={() => setTicker(sym)}
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition ${
+                      ticker.trim().toUpperCase() === sym
+                        ? 'border-forest bg-forest text-white'
+                        : 'border-border bg-surface text-muted hover:text-ink'
+                    }`}
+                  >
+                    {sym.replace('.NS', '')}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {mode === 'claim_check' && (
@@ -335,16 +386,18 @@ export const DebateRoomPage: React.FC = () => {
                       />
                     </div>
 
-                    <p className="mt-3 text-xs leading-relaxed text-ink sm:text-sm">{msg.text}</p>
+                    <p className="mt-3 text-xs leading-relaxed text-ink sm:text-sm">
+                      {cleanDebateText(msg.text)}
+                    </p>
 
                     {msg.claims.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-1.5">
-                        {msg.claims.map((clm) => (
+                        {msg.claims.map((clm, cIdx) => (
                           <CitationChip
                             key={clm.id}
                             claim={clm}
                             evidence={activeEvidence}
-                            label={clm.id.toUpperCase()}
+                            label={`R${msg.round}·C${cIdx + 1}`}
                           />
                         ))}
                       </div>
@@ -355,49 +408,129 @@ export const DebateRoomPage: React.FC = () => {
             </Card>
           )}
 
-          {/* Judge Verdict Card */}
+          {/* Formatted Debate Outcome Report & Judge Verdict Card */}
           {activeVerdict && (
             <Card
               tone="sky"
               title="Judge Verdict"
-              subtitle="Informational probability view — Forecast Engine remains the quantitative source of truth"
+              subtitle={`Formatted Debate Summary Report (${activeTickerLabel}) — Forecast Engine remains the quantitative source of truth`}
               action={<AgentAvatar agent="judge" showLabel size="md" />}
             >
-              <div className="flex flex-wrap items-center gap-3">
-                <Badge
-                  variant={
-                    activeVerdict.stance === 'favourable'
-                      ? 'verified'
-                      : activeVerdict.stance === 'unfavourable'
-                        ? 'flagged'
-                        : 'unverified'
-                  }
-                  label={`Stance: ${activeVerdict.stance.toUpperCase()}`}
-                  size="md"
-                />
-                <span className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold tabular-nums text-forest">
-                  Informational view: {Math.round(activeVerdict.probability * 100)}%
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge
+                    variant={
+                      activeVerdict.stance === 'favourable'
+                        ? 'verified'
+                        : activeVerdict.stance === 'unfavourable'
+                          ? 'flagged'
+                          : 'unverified'
+                    }
+                    label={`Verdict: ${activeVerdict.stance.toUpperCase()}`}
+                    size="md"
+                  />
+                  <span className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold tabular-nums text-forest">
+                    Informational View: {Math.round(activeVerdict.probability * 100)}%
+                  </span>
+                </div>
+                {activePlatforms.length > 0 && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-forest" aria-hidden />
+                    {activePlatforms.length} live platforms cross-checked
+                  </span>
+                )}
               </div>
 
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-xl border border-pastel-mint-border bg-surface p-3">
-                  <h4 className="text-xs font-semibold uppercase text-pastel-mint-text">
-                    Supporting Claim IDs
+              {activeVerdict.rationale && (
+                <div className="mt-3 rounded-xl border border-border bg-surface p-3.5">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-wider text-forest">
+                    Executive Synthesis
                   </h4>
-                  <p className="mt-1.5 font-mono text-xs text-ink">
-                    {activeVerdict.for.length > 0 ? activeVerdict.for.join(', ') : 'None cited'}
+                  <p className="mt-1 text-xs leading-relaxed text-ink sm:text-sm">
+                    {cleanDebateText(activeVerdict.rationale)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-pastel-rose-border bg-surface p-3">
-                  <h4 className="text-xs font-semibold uppercase text-pastel-rose-text">
-                    Opposing Claim IDs
+              )}
+
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded-xl border border-pastel-mint-border bg-surface p-3.5">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-pastel-mint-text">
+                    Supporting Evidence (Bull Case)
                   </h4>
-                  <p className="mt-1.5 font-mono text-xs text-ink">
-                    {activeVerdict.against.length > 0
-                      ? activeVerdict.against.join(', ')
-                      : 'None cited'}
-                  </p>
+                  {activeVerdict.for.length > 0 ? (
+                    <ul className="mt-2 space-y-2 text-xs text-ink">
+                      {activeVerdict.for.map((cid, idx) => {
+                        const clm = claimById.get(cid);
+                        const ev =
+                          clm && clm.evidence_ids.length > 0
+                            ? evidenceById.get(clm.evidence_ids[0])
+                            : undefined;
+                        return (
+                          <li key={cid} className="rounded-lg border border-border/70 bg-surface-soft p-2">
+                            <div className="flex items-start gap-2">
+                              <span className="mt-0.5 shrink-0 rounded bg-pastel-mint px-1.5 py-0.5 text-[10px] font-semibold text-pastel-mint-text">
+                                #{idx + 1}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="leading-snug text-ink">
+                                  {clm ? clm.text : `Verified claim reference (${cid.slice(0, 8)})`}
+                                </p>
+                                {ev && (
+                                  <p className="mt-1 text-[10px] text-muted">
+                                    Source: <span className="font-medium text-ink">{ev.title}</span>
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="mt-1.5 text-xs italic text-muted">
+                      No verified supporting claims cited.
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-pastel-rose-border bg-surface p-3.5">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-pastel-rose-text">
+                    Counter-Evidence & Risks (Bear Case)
+                  </h4>
+                  {activeVerdict.against.length > 0 ? (
+                    <ul className="mt-2 space-y-2 text-xs text-ink">
+                      {activeVerdict.against.map((cid, idx) => {
+                        const clm = claimById.get(cid);
+                        const ev =
+                          clm && clm.evidence_ids.length > 0
+                            ? evidenceById.get(clm.evidence_ids[0])
+                            : undefined;
+                        return (
+                          <li key={cid} className="rounded-lg border border-border/70 bg-surface-soft p-2">
+                            <div className="flex items-start gap-2">
+                              <span className="mt-0.5 shrink-0 rounded bg-pastel-rose px-1.5 py-0.5 text-[10px] font-semibold text-pastel-rose-text">
+                                #{idx + 1}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="leading-snug text-ink">
+                                  {clm ? clm.text : `Verified risk reference (${cid.slice(0, 8)})`}
+                                </p>
+                                {ev && (
+                                  <p className="mt-1 text-[10px] text-muted">
+                                    Source: <span className="font-medium text-ink">{ev.title}</span>
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="mt-1.5 text-xs italic text-muted">
+                      No verified counter-claims cited.
+                    </p>
+                  )}
                 </div>
               </div>
 

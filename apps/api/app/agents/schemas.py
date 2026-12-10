@@ -37,6 +37,13 @@ class ResearchReportSections(BaseModel):
     risks: List[ReportBullet] = Field(default_factory=list)
 
 
+class FinancialStatementRow(BaseModel):
+    metric: str
+    latest: str
+    prior: str
+    yoy_change: str
+
+
 class ResearchReportResponse(BaseModel):
     id: str
     ticker: str
@@ -48,6 +55,7 @@ class ResearchReportResponse(BaseModel):
     sections: ResearchReportSections
     claims: List[ClaimPublic]
     evidence: List[EvidencePublic]
+    statements: List[FinancialStatementRow] = Field(default_factory=list)
 
 
 class ResearchSummaryItem(BaseModel):

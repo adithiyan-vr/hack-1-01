@@ -84,3 +84,53 @@ def test_debate_populates_platforms_checked_and_evidence(monkeypatch):
     assert len(completed.platforms_checked) >= 2
     assert len(completed.evidence) >= 1
     assert any("Google News" in p or "Bing News" in p for p in completed.platforms_checked)
+    assert completed.verdict is not None
+    assert completed.verdict.rationale
+    # Bull & Bear arguments should be distinct and free of bracketed raw hex hashes
+    texts = [m.text for m in completed.messages]
+    assert len(set(texts)) == 6
+    assert "[ev]" not in " ".join(texts)
+
+
+def test_normalize_ticker_common_synonyms_and_decimal_claim_preservation():
+    from app.agents.research import RawEvidenceDoc, ResearchAgent, ResearchGatherOutput
+    from app.market.nifty50 import normalize_ticker
+
+    assert normalize_ticker("SBIBANK") == "SBIN.NS"
+    assert normalize_ticker("HDFC") == "HDFCBANK.NS"
+
+    ra = ResearchAgent(settings=Settings(openai_api_key_1=""))
+    gather = ResearchGatherOutput(
+        ticker="RELIANCE.NS",
+        company_name="Reliance Industries",
+        sector="Energy",
+        docs=[
+            RawEvidenceDoc(
+                id="doc-price",
+                source_type="price_data",
+                title="Reliance Quote",
+                url="https://www.nseindia.com/",
+                retrieved_at="2026-12-10T05:00:00Z",
+                page=1,
+                source_text="Reliance Industries traded at Rs 1304.50 (-1.20% session move).",
+            ),
+            RawEvidenceDoc(
+                id="doc-news",
+                source_type="news",
+                title="Mint News",
+                url="https://www.livemint.com/",
+                retrieved_at="2026-12-10T05:00:00Z",
+                page=None,
+                source_text="Reliance Industries Promoters Buy 4.2% stake via open market purchase.",
+            ),
+        ],
+        metrics_snapshot={
+            "quote": {"price": 1304.5, "change_pct": -1.2},
+            "start_close": 1274.0,
+            "end_close": 1304.5,
+        },
+    )
+    ver, _ = ra.extract_and_verify(gather)
+    news_claims = [c for c in ver.claims if "Promoters" in c.text]
+    assert news_claims and "4.2%" in news_claims[0].text
+    assert news_claims[0].status == "verified"

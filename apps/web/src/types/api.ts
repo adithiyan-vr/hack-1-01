@@ -251,6 +251,7 @@ export interface DebateVerdict {
   for: string[];
   against: string[];
   change_my_mind: string[];
+  rationale?: string | null;
 }
 
 export interface DebateRecord {

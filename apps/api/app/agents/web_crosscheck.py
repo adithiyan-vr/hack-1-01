@@ -76,7 +76,7 @@ def _fetch_google_news_rss(query: str, max_results: int = 5) -> List[Dict[str, s
             resp = client.get(
                 "https://news.google.com/rss/search",
                 params={"q": query[:200], "hl": "en-IN", "gl": "IN", "ceid": "IN:en"},
-                headers={"User-Agent": "Mozilla/5.0 (compatible; SignalDesk/1.0)"},
+                headers={"User-Agent": "Mozilla/5.0 (compatible; Sift/1.0)"},
             )
             resp.raise_for_status()
         root = ET.fromstring(resp.text)
@@ -116,7 +116,7 @@ def _fetch_bing_news_rss(query: str, max_results: int = 5) -> List[Dict[str, str
             resp = client.get(
                 "https://www.bing.com/news/search",
                 params={"q": query[:200], "format": "rss", "mkt": "en-in"},
-                headers={"User-Agent": "Mozilla/5.0 (compatible; SignalDesk/1.0)"},
+                headers={"User-Agent": "Mozilla/5.0 (compatible; Sift/1.0)"},
             )
             resp.raise_for_status()
         root = ET.fromstring(resp.text)

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   BookmarkCheck,
   BookmarkPlus,
+  CheckCircle2,
   ExternalLink,
   FileCheck2,
   Play,
@@ -132,9 +133,31 @@ export const ResearchDeskPage: React.FC = () => {
 
   const { status: sseStatus, events, isStreaming, error: sseError, start, stop } = useSseStream({
     onEvent: (evt) => {
+      if (evt.event === 'error') {
+        const payload = (evt.data || {}) as { message?: string };
+        setReportError(payload.message || 'Unable to generate research report.');
+        return;
+      }
       if (evt.event === 'done') {
-        const payload = evt.data as { report_id?: string };
-        if (payload.report_id) {
+        const payload = evt.data as {
+          report_id?: string;
+          report?: ResearchReportResponse;
+        };
+        if (payload.report) {
+          setActiveReport(payload.report);
+          setReportLoading(false);
+          setReportError(null);
+          const summary: ResearchSummaryItem = {
+            id: payload.report.id,
+            ticker: payload.report.ticker,
+            company_name: payload.report.company_name,
+            citation_score: payload.report.citation_score,
+            total_claims: payload.report.total_claims,
+            verified_claims: payload.report.verified_claims,
+            created_at: payload.report.created_at,
+          };
+          setReports((prev) => [summary, ...prev.filter((r) => r.id !== summary.id)]);
+        } else if (payload.report_id) {
           void loadReports(payload.report_id);
         }
       }
@@ -142,6 +165,7 @@ export const ResearchDeskPage: React.FC = () => {
   });
 
   const handleRunResearch = () => {
+    setReportError(null);
     start({
       path: `/research/${encodeURIComponent(ticker)}`,
       method: 'POST',
@@ -343,15 +367,41 @@ export const ResearchDeskPage: React.FC = () => {
           {latestProgress && (
             <div className="mb-3 space-y-1.5">
               <div className="flex items-center justify-between text-xs font-medium text-ink">
-                <span>{latestProgress.label}</span>
-                <span className="tabular-nums">{latestProgress.pct}%</span>
+                <span>
+                  {sseStatus === 'completed'
+                    ? 'Verified Research Report Ready'
+                    : latestProgress.label}
+                </span>
+                <span className="tabular-nums">
+                  {sseStatus === 'completed' ? 100 : latestProgress.pct}%
+                </span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-surface">
                 <div
                   className="h-full rounded-full bg-forest transition-all"
-                  style={{ width: `${Math.min(100, Math.max(5, latestProgress.pct))}%` }}
+                  style={{
+                    width: `${
+                      sseStatus === 'completed'
+                        ? 100
+                        : Math.min(100, Math.max(5, latestProgress.pct))
+                    }%`,
+                  }}
                 />
               </div>
+            </div>
+          )}
+          {sseStatus === 'completed' && activeReport && (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-pastel-mint-border bg-surface px-3 py-2 text-xs text-ink">
+              <span className="inline-flex items-center gap-1.5 font-medium text-pastel-mint-text">
+                <CheckCircle2 className="h-4 w-4 text-forest" aria-hidden />
+                Final report for {activeReport.ticker} generated ({activeReport.citation_score.toFixed(1)}% citation score).
+              </span>
+              <a
+                href="#verified-research-report"
+                className="font-semibold text-forest underline underline-offset-2"
+              >
+                Jump to Final Report ↓
+              </a>
             </div>
           )}
           {blockedNotices.length > 0 && (
@@ -572,6 +622,7 @@ export const ResearchDeskPage: React.FC = () => {
           }
         />
       ) : (
+        <div id="verified-research-report">
         <Card
           title={`Verified Research Report · ${activeReport.company_name}`}
           subtitle={`${activeReport.verified_claims} verified of ${activeReport.total_claims} extracted claims · Unverified claims excluded from report body`}
@@ -634,13 +685,14 @@ export const ResearchDeskPage: React.FC = () => {
                             {bullet.claim_ids
                               .filter((cid) => !unverifiedClaimIds.has(cid))
                               .map((cid) => {
-                                const claim = activeReport.claims.find((c) => c.id === cid);
+                                const claimIdx = activeReport.claims.findIndex((c) => c.id === cid);
+                                const claim = claimIdx >= 0 ? activeReport.claims[claimIdx] : undefined;
                                 return claim ? (
                                   <CitationChip
                                     key={cid}
                                     claim={claim}
                                     evidence={activeReport.evidence}
-                                    label={cid.toUpperCase()}
+                                    label={`C${claimIdx + 1}`}
                                   />
                                 ) : null;
                               })}
@@ -654,6 +706,7 @@ export const ResearchDeskPage: React.FC = () => {
             })}
           </div>
         </Card>
+        </div>
       )}
     </div>
   );

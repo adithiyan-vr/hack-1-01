@@ -7,6 +7,7 @@ from app.agents.research import BlockedSpanNotice, ResearchAgent, ResearchGather
 from app.agents.schemas import (
     ClaimPublic,
     EvidencePublic,
+    FinancialStatementRow,
     ReportBullet,
     ResearchReportResponse,
     ResearchReportSections,
@@ -120,7 +121,23 @@ class BossAgent:
             )
             for c in inference_claims
         ]
+        if not opportunities and len(fact_claims) > 3:
+            opportunities = [ReportBullet(text=fact_claims[3].text, claim_ids=[fact_claims[3].id])]
+
         weaknesses: List[ReportBullet] = []
+        if len(fact_claims) > 3:
+            weaknesses = [
+                ReportBullet(text=c.text, claim_ids=[c.id])
+                for c in fact_claims[3:4]
+            ]
+        elif computed_claims:
+            weaknesses = [
+                ReportBullet(
+                    text=f"Near-term performance sensitivity should be monitored against the recent move ({computed_claims[0].text})",
+                    claim_ids=[computed_claims[0].id],
+                )
+            ]
+
         risks: List[ReportBullet] = (
             [
                 ReportBullet(
@@ -270,6 +287,10 @@ class BossAgent:
                 )
                 for ev in evidence_items
             ],
+            statements=[
+                FinancialStatementRow(**row)
+                for row in (getattr(gather, "statements", None) or [])
+            ],
         )
 
         research_store.save_report(
@@ -289,5 +310,13 @@ class BossAgent:
             status="ok",
         )
 
-        _emit("done", {"report_id": report.id, "citation_score": report.citation_score})
+        _emit("progress", {"step": "complete", "label": "Verified research report ready", "pct": 100})
+        _emit(
+            "done",
+            {
+                "report_id": report.id,
+                "citation_score": report.citation_score,
+                "report": report.model_dump(),
+            },
+        )
         return report
