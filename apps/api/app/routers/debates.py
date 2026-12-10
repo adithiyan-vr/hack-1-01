@@ -15,6 +15,7 @@ from app.agents.debate import (
     debate_store,
 )
 from app.auth.jwt import AuthenticatedUser
+from app.config.settings import Settings, get_settings
 from app.errors import AppError
 from app.ops.rate_limit import rate_limit_user
 
@@ -65,6 +66,7 @@ async def stream_debate(
     debate_id: str,
     request: Request,
     user: AuthenticatedUser = Depends(rate_limit_user),
+    settings: Settings = Depends(get_settings),
 ) -> StreamingResponse:
     """Run 2-round Bull/Bear/Neutral debate + Judge and stream SSE events."""
     existing = debate_store.get(debate_id, user_id=user.id)
@@ -79,7 +81,7 @@ async def stream_debate(
 
     def _worker() -> None:
         try:
-            orch = DebateOrchestrator()
+            orch = DebateOrchestrator(settings=settings)
             orch.run_debate(
                 debate_id,
                 user_id=user.id,

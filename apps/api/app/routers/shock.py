@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.auth.jwt import AuthenticatedUser
+from app.config.settings import Settings, get_settings
 from app.errors import AppError
 from app.ops.rate_limit import rate_limit_user
 from app.shock.engine import ShockEngine, ShockResultResponse, shock_store
@@ -34,6 +35,7 @@ async def run_shock_sse(
     body: ShockRequest,
     request: Request,
     user: AuthenticatedUser = Depends(rate_limit_user),
+    settings: Settings = Depends(get_settings),
 ) -> StreamingResponse:
     """Classify and execute a market shock simulation, streaming SSE events."""
     if not body.preset and not (body.text and body.text.strip()) and not (body.url and body.url.strip()):
@@ -51,7 +53,7 @@ async def run_shock_sse(
 
     def _worker() -> None:
         try:
-            engine = ShockEngine()
+            engine = ShockEngine(settings=settings)
             engine.run_shock(
                 user_id=user.id,
                 preset=body.preset,

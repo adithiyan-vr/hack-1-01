@@ -67,6 +67,19 @@ export const ShieldShockPage: React.FC = () => {
   /* Shock Lab State */
   const [shockInput, setShockInput] = useState(PRESETS[0].sampleText);
   const [selectedPreset, setSelectedPreset] = useState<ShockPreset | undefined>('rate_hike');
+  const loadFlagged = useCallback(async () => {
+    setFlaggedLoading(true);
+    setFlaggedError(null);
+    try {
+      const items = await api.getShieldFlagged();
+      setFlaggedItems(items);
+    } catch (err) {
+      setFlaggedError(err instanceof Error ? err.message : 'Unable to load quarantine log.');
+    } finally {
+      setFlaggedLoading(false);
+    }
+  }, []);
+
   const {
     status: shockSseStatus,
     events: shockEvents,
@@ -74,7 +87,13 @@ export const ShieldShockPage: React.FC = () => {
     isStreaming: shockStreaming,
     start: startShockStream,
     stop: stopShockStream,
-  } = useSseStream();
+  } = useSseStream({
+    onEvent: (evt) => {
+      if (evt.event === 'done') {
+        void loadFlagged();
+      }
+    },
+  });
 
   /* Shield Scanner State */
   const [shieldMode, setShieldMode] = useState<'text' | 'url' | 'file'>('text');
@@ -89,19 +108,6 @@ export const ShieldShockPage: React.FC = () => {
   const [flaggedItems, setFlaggedItems] = useState<ShieldFlaggedItem[]>([]);
   const [flaggedLoading, setFlaggedLoading] = useState(true);
   const [flaggedError, setFlaggedError] = useState<string | null>(null);
-
-  const loadFlagged = useCallback(async () => {
-    setFlaggedLoading(true);
-    setFlaggedError(null);
-    try {
-      const items = await api.getShieldFlagged();
-      setFlaggedItems(items);
-    } catch (err) {
-      setFlaggedError(err instanceof Error ? err.message : 'Unable to load quarantine log.');
-    } finally {
-      setFlaggedLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
     void loadFlagged();
@@ -206,6 +212,15 @@ export const ShieldShockPage: React.FC = () => {
     const evt = shockEvents.find((e) => e.event === 'done');
     return evt ? (evt.data as { shock_id: string; state_changed: boolean }) : null;
   }, [shockEvents]);
+
+  const shockProgressSteps = useMemo(
+    () =>
+      shockEvents
+        .filter((e) => e.event === 'progress')
+        .map((e) => (e.data as { label?: string }).label || '')
+        .filter(Boolean),
+    [shockEvents]
+  );
 
   return (
     <div className="space-y-6">
@@ -322,6 +337,12 @@ export const ShieldShockPage: React.FC = () => {
           {/* Live Shock Results */}
           {shockEvents.length > 0 && (
             <div className="space-y-5">
+              {shockProgressSteps.length > 0 && (
+                <div className="rounded-xl border border-border bg-surface-soft px-4 py-2.5 text-xs text-muted">
+                  <span className="font-semibold text-forest">Pipeline steps: </span>
+                  <span>{shockProgressSteps.join(' → ')}</span>
+                </div>
+              )}
               {/* Classification + Blocked Panel */}
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 <Card

@@ -43,6 +43,7 @@ def analyze_shield(
     body: ShieldAnalyzeRequest,
     request: Request,
     user: AuthenticatedUser = Depends(rate_limit_user),
+    settings: Settings = Depends(get_settings),
 ) -> ShieldAnalysisResponse:
     """Scan submitted text or URL for prompt injections, hype, and trusted-domain verification."""
     if not (body.text and body.text.strip()) and not (body.url and body.url.strip()):
@@ -51,7 +52,7 @@ def analyze_shield(
     if body.text and len(body.text) > 50_000:
         raise AppError("VALIDATION_ERROR", "Input text exceeds 50,000 character limit.", status_code=422)
 
-    pipeline = ShieldPipeline()
+    pipeline = ShieldPipeline(settings=settings)
     return pipeline.analyze(
         text=body.text,
         url=body.url,

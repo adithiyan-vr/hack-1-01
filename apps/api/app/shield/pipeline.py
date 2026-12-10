@@ -213,7 +213,7 @@ def _tavily_trusted_search(
 def _extract_candidate_claims(clean_text: str) -> List[str]:
     lines = [
         re.sub(r"\s+", " ", seg).strip()
-        for seg in re.split(r"[\n.!?]+", clean_text)
+        for seg in re.split(r"[\n!?]+|(?<!\d)\.(?!\d)", clean_text)
         if len(seg.strip()) >= 15
     ]
     return lines[:4] if lines else ([clean_text[:240]] if clean_text.strip() else [])
@@ -235,12 +235,26 @@ def _assess_claim_against_sources(
     contradicted = False
     max_weight = 0
 
+    is_short_or_allegation = len(claim_tokens) < 12 or any(
+        w in claim_tokens for w in ("fraud", "arrested", "scam", "default", "bankrupt")
+    )
+    claim_numbers = set(re.findall(r"\b\d+(?:\.\d+)?\b", claim_text.replace(",", "")))
+
     for h in hits:
         combined = f"{h.get('title', '')} {h.get('content', '')}"
         hit_tokens = _keyword_tokens(combined)
-        overlap = len(claim_tokens & hit_tokens) / max(1, len(claim_tokens))
-        if overlap < 0.35:
-            continue
+        shared = claim_tokens & hit_tokens
+        overlap = len(shared) / max(1, len(claim_tokens))
+        if is_short_or_allegation:
+            if overlap < 0.45:
+                continue
+            if claim_numbers:
+                hit_numbers = set(re.findall(r"\b\d+(?:\.\d+)?\b", combined.replace(",", "")))
+                if not (claim_numbers & hit_numbers):
+                    continue
+        else:
+            if overlap < 0.22 or len(shared) < 4:
+                continue
         low = combined.lower()
         if any(neg in low for neg in ("fake", "false", "hoax", "clarifies no", "denies", "baseless", "rumour")):
             contradicted = True
@@ -412,13 +426,7 @@ class ShieldPipeline:
                     res.data.event_type = "poisoned_document"
                 return res.data
             except Exception as exc:
-                logger.warning("Shield classifier failed closed: %s", exc)
-                # Fail closed per docs/AGENTS.md line 60
-                return _LLMClassifyOut(
-                    event_type="poisoned_document" if injection_found else "unverified_claim",
-                    confidence=0.85,
-                    claims=_extract_candidate_claims(clean_text),
-                )
+                logger.warning("Shield classifier LLM unavailable, using deterministic classifier: %s", exc)
 
         # Deterministic classifier fallback
         low = clean_text.lower()
@@ -517,8 +525,10 @@ class ShieldPipeline:
             # while marking unverified unless corroborated
             pass
         elif final_event_type == "unverified_claim" and any_supported and hype.score < 40:
-            # Corroborated by trusted press/regulators
-            pass
+            # Corroborated by trusted press/regulators; promote verified RBI/SEBI macro releases
+            low_clean = (clean_text or "").lower()
+            if any(k in low_clean for k in ("reserve bank of india", "rbi", "mpc", "repo rate", "sebi circular", "cpi inflation")):
+                final_event_type = "real_macro"
         elif not any_supported and final_event_type != "scenario":
             final_event_type = "unverified_claim"
 

@@ -29,7 +29,7 @@ import {
   SkeletonTile,
   StatTile,
 } from '@/components/ui';
-import { api, setMockModeOverride, shouldUseMocks } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { DASHBOARD_REFRESH_MS, MARKET_HOLIDAY_NOTE } from '@/lib/constants';
 import {
@@ -162,23 +162,7 @@ export const DashboardPage: React.FC = () => {
 
       <DisclaimerBanner compact extraNote={MARKET_HOLIDAY_NOTE} />
 
-      {error && (
-        <div className="space-y-2">
-          <ErrorState message={error} onRetry={() => void loadDashboard(false)} />
-          {!shouldUseMocks() && (
-            <button
-              type="button"
-              onClick={() => {
-                setMockModeOverride(true);
-                window.location.reload();
-              }}
-              className="rounded-full border border-border bg-surface px-4 py-1.5 text-xs font-semibold text-forest hover:bg-cream-deep"
-            >
-              Switch back to Mocks On
-            </button>
-          )}
-        </div>
-      )}
+      {error && <ErrorState message={error} onRetry={() => void loadDashboard(false)} />}
 
       {/* Top Hero Stat Tiles */}
       {loading ? (
@@ -281,11 +265,10 @@ export const DashboardPage: React.FC = () => {
                     key={idxItem.symbol}
                     type="button"
                     onClick={() => setSelectedIndexIdx(idx)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                      selectedIndexIdx === idx
-                        ? 'bg-forest text-white'
-                        : 'text-muted hover:text-ink'
-                    }`}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition ${selectedIndexIdx === idx
+                      ? 'bg-forest text-white'
+                      : 'text-muted hover:text-ink'
+                      }`}
                   >
                     {idxItem.name}
                   </button>
@@ -352,22 +335,20 @@ export const DashboardPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setMoversTab('gainers')}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                      moversTab === 'gainers'
-                        ? 'bg-pastel-mint text-pastel-mint-text'
-                        : 'text-muted hover:text-ink'
-                    }`}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition ${moversTab === 'gainers'
+                      ? 'bg-pastel-mint text-pastel-mint-text'
+                      : 'text-muted hover:text-ink'
+                      }`}
                   >
                     Gainers
                   </button>
                   <button
                     type="button"
                     onClick={() => setMoversTab('losers')}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                      moversTab === 'losers'
-                        ? 'bg-pastel-rose text-pastel-rose-text'
-                        : 'text-muted hover:text-ink'
-                    }`}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition ${moversTab === 'losers'
+                      ? 'bg-pastel-rose text-pastel-rose-text'
+                      : 'text-muted hover:text-ink'
+                      }`}
                   >
                     Losers
                   </button>
@@ -412,9 +393,8 @@ export const DashboardPage: React.FC = () => {
                               {formatInr(item.price, 2)}
                             </div>
                             <div
-                              className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${
-                                isUp ? 'text-positive' : 'text-danger'
-                              }`}
+                              className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${isUp ? 'text-positive' : 'text-danger'
+                                }`}
                             >
                               {isUp ? (
                                 <TrendingUp className="h-3 w-3" aria-hidden />

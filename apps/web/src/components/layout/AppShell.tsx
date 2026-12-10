@@ -59,28 +59,8 @@ export const AppShell: React.FC = () => {
   const [searching, setSearching] = useState(false);
   const [highlightedIdx, setHighlightedIdx] = useState(-1);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [apiReachable, setApiReachable] = useState<boolean | null>(null);
 
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (mocksActive) {
-      setApiReachable(null);
-      return;
-    }
-    let active = true;
-    api
-      .health()
-      .then(() => {
-        if (active) setApiReachable(true);
-      })
-      .catch(() => {
-        if (active) setApiReachable(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [mocksActive]);
 
   useEffect(() => {
     let active = true;
@@ -189,10 +169,9 @@ export const AppShell: React.FC = () => {
                 end={end}
                 title={label}
                 className={({ isActive }) =>
-                  `flex items-center justify-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition lg:justify-start ${
-                    isActive
-                      ? 'bg-surface text-forest shadow-sm'
-                      : 'text-white/80 hover:bg-forest-hover hover:text-white'
+                  `flex items-center justify-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition lg:justify-start ${isActive
+                    ? 'bg-surface text-forest shadow-sm'
+                    : 'text-white/80 hover:bg-forest-hover hover:text-white'
                   }`
                 }
               >
@@ -208,10 +187,9 @@ export const AppShell: React.FC = () => {
             to="/components"
             title="UI Component Kit"
             className={({ isActive }) =>
-              `flex items-center justify-center gap-3 rounded-xl px-3 py-2 text-xs font-medium transition lg:justify-start ${
-                isActive
-                  ? 'bg-surface text-forest'
-                  : 'text-white/75 hover:bg-forest-hover hover:text-white'
+              `flex items-center justify-center gap-3 rounded-xl px-3 py-2 text-xs font-medium transition lg:justify-start ${isActive
+                ? 'bg-surface text-forest'
+                : 'text-white/75 hover:bg-forest-hover hover:text-white'
               }`
             }
           >
@@ -248,11 +226,10 @@ export const AppShell: React.FC = () => {
             <div className="flex items-center gap-2 md:order-2">
               <div
                 title={marketStatus?.holiday_note || MARKET_HOLIDAY_NOTE}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold tracking-wide ${
-                  marketStatus?.open
-                    ? 'border-pastel-mint-border bg-pastel-mint text-pastel-mint-text'
-                    : 'border-pastel-sand-border bg-pastel-sand text-pastel-sand-text'
-                }`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold tracking-wide ${marketStatus?.open
+                  ? 'border-pastel-mint-border bg-pastel-mint text-pastel-mint-text'
+                  : 'border-pastel-sand-border bg-pastel-sand text-pastel-sand-text'
+                  }`}
               >
                 {marketStatus?.open ? (
                   <Radio className="h-3.5 w-3.5 animate-pulse" aria-hidden />
@@ -272,9 +249,8 @@ export const AppShell: React.FC = () => {
                     type="button"
                     onClick={() => setLanguage(lang)}
                     aria-label={`Set language ${lang}`}
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase transition ${
-                      language === lang ? 'bg-forest text-white' : 'text-muted hover:text-ink'
-                    }`}
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase transition ${language === lang ? 'bg-forest text-white' : 'text-muted hover:text-ink'
+                      }`}
                   >
                     {lang}
                   </button>
@@ -288,19 +264,12 @@ export const AppShell: React.FC = () => {
                   window.location.reload();
                 }}
                 title="Toggle between Mock Fixtures and Live Backend API"
-                className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                  mocksActive
-                    ? 'border-pastel-sand-border bg-pastel-sand text-pastel-sand-text'
-                    : apiReachable === false
-                      ? 'border-pastel-rose-border bg-pastel-rose text-pastel-rose-text'
-                      : 'border-pastel-mint-border bg-pastel-mint text-pastel-mint-text'
-                }`}
+                className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${mocksActive
+                  ? 'border-pastel-sand-border bg-pastel-sand text-pastel-sand-text'
+                  : 'border-pastel-mint-border bg-pastel-mint text-pastel-mint-text'
+                  }`}
               >
-                {mocksActive
-                  ? 'Mocks On'
-                  : apiReachable === false
-                    ? 'Live API (Offline)'
-                    : 'Live API'}
+                {mocksActive ? 'Mocks On' : 'Live API'}
               </button>
             </div>
 
@@ -344,9 +313,8 @@ export const AppShell: React.FC = () => {
                         role="option"
                         aria-selected={idx === highlightedIdx}
                         onClick={() => handleSelectCompany(item)}
-                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition ${
-                          idx === highlightedIdx ? 'bg-pastel-mint/60' : 'hover:bg-cream'
-                        }`}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition ${idx === highlightedIdx ? 'bg-pastel-mint/60' : 'hover:bg-cream'
+                          }`}
                       >
                         <div className="min-w-0">
                           <div className="truncate text-xs font-semibold text-ink sm:text-sm">
@@ -388,8 +356,7 @@ export const AppShell: React.FC = () => {
             end={end}
             onClick={() => setMobileMenuOpen(false)}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition ${
-                isActive ? 'text-forest' : 'text-muted hover:text-ink'
+              `flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition ${isActive ? 'text-forest' : 'text-muted hover:text-ink'
               }`
             }
           >
@@ -423,10 +390,9 @@ export const AppShell: React.FC = () => {
                 to={to}
                 onClick={() => setMobileMenuOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium ${
-                    isActive
-                      ? 'border-forest bg-forest text-white'
-                      : 'border-border bg-surface-soft text-ink'
+                  `flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium ${isActive
+                    ? 'border-forest bg-forest text-white'
+                    : 'border-border bg-surface-soft text-ink'
                   }`
                 }
               >
